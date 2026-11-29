@@ -24,8 +24,15 @@ namespace LifeOS.App.Services
         internal static string Aumid => Environment.GetEnvironmentVariable("LIFEOS_DATA_DIR") is { Length: > 0 } ? "LifeOS.App.Test" : "LifeOS.App";
         private bool _registered;
 
+        /// <summary>The Store package has its own app id; the plain build uses the one registered below.</summary>
+        internal static Windows.UI.Notifications.ToastNotifier Toasts() =>
+            PackageInfo.IsStorePackage
+                ? Windows.UI.Notifications.ToastNotificationManager.CreateToastNotifier()
+                : Windows.UI.Notifications.ToastNotificationManager.CreateToastNotifier(Aumid);
+
         public WindowsNotifier()
         {
+            if (PackageInfo.IsStorePackage) { _registered = true; return; }
             try
             {
                 using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\AppUserModelId\" + Aumid);
@@ -56,8 +63,7 @@ namespace LifeOS.App.Services
             if (!_registered) return;
             try
             {
-                Windows.UI.Notifications.ToastNotificationManager.CreateToastNotifier(Aumid)
-                    .Show(new Windows.UI.Notifications.ToastNotification(Toast(title, body)));
+                Toasts().Show(new Windows.UI.Notifications.ToastNotification(Toast(title, body)));
             }
             catch (Exception ex) { Log("Show failed: " + ex); }
         }
@@ -73,7 +79,7 @@ namespace LifeOS.App.Services
 
         public void ReplaceAll(IReadOnlyList<ScheduledReminder> reminders)
         {
-            var notifier = Windows.UI.Notifications.ToastNotificationManager.CreateToastNotifier(WindowsNotifier.Aumid);
+            var notifier = WindowsNotifier.Toasts();
 
             // Windows silently drops scheduled toasts of an app id that never showed one,
             // so show one without a popup that removes itself.
@@ -137,46 +143,6 @@ namespace LifeOS.App.Services
         }
     }
 #endif
-
-    /// <summary>"Start with Windows": a per-user Run entry that opens the app minimized.</summary>
-    public static class AutoStart
-    {
-#if WINDOWS
-        private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string ValueName = "LifeOS";
-        public static bool Supported => true;
-
-        public static bool IsEnabled()
-        {
-            try
-            {
-                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey);
-                return key?.GetValue(ValueName) != null;
-            }
-            catch { return false; }
-        }
-
-        public static void Set(bool enabled)
-        {
-            try
-            {
-                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-                if (key == null) return;
-                if (enabled)
-                {
-                    var exe = Environment.ProcessPath;
-                    if (!string.IsNullOrEmpty(exe)) key.SetValue(ValueName, $"\"{exe}\" --minimized");
-                }
-                else key.DeleteValue(ValueName, throwOnMissingValue: false);
-            }
-            catch { }
-        }
-#else
-        public static bool Supported => false;
-        public static bool IsEnabled() => false;
-        public static void Set(bool enabled) { }
-#endif
-    }
 
     /// <summary>Key / value settings stored in the AppSettings table.</summary>
     public static class SettingsStore

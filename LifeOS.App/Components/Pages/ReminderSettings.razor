@@ -101,7 +101,7 @@
     {
         using var scope = ScopedServices.CreateScope();
         settings = await SettingsStore.AllAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
-        autostart = AutoStart.IsEnabled();
+        autostart = await AutoStart.IsEnabledAsync();
         loaded = true;
     }
 
@@ -124,10 +124,10 @@
         Ui.Toast("Test notification sent");
     }
 
-    private void SetAutostart(bool value)
+    private async Task SetAutostart(bool value)
     {
-        autostart = value;
-        AutoStart.Set(value);
-        Ui.Toast(value ? "Life OS will start with Windows" : "Start with Windows turned off");
+        autostart = await AutoStart.SetAsync(value);
+        Ui.Toast(autostart != value ? "Windows did not allow this. Check Task Manager, Startup apps."
+            : value ? "Life OS will start with Windows" : "Start with Windows turned off");
     }
 }

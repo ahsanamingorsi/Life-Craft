@@ -43,6 +43,10 @@
             <div class="db-muted db-small">Location</div>
             <div class="lo-num db-small" style="word-break:break-all;">@dbPath</div>
             <div class="db-muted db-small">Size: @FileSizeMb</div>
+            @if (LifeOS.App.Services.PackageInfo.IsStorePackage)
+            {
+                <div class="lo-flash" role="note">Uninstalling Life OS deletes its data. Export a backup first: backups in your Documents folder stay.</div>
+            }
             <p class="db-muted db-tiny" style="margin:0;">Your data stays on this device. Back up regularly, especially before uninstalling the app, reinstalling or moving to a new device.</p>
         </section>
     </div>

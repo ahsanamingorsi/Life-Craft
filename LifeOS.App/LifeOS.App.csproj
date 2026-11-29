@@ -4,7 +4,7 @@
         <!-- Windows PC app and Android phone app share the same Blazor UI. -->
         <TargetFrameworks>net10.0-windows10.0.19041.0;net10.0-android</TargetFrameworks>
         <!-- Use -p:WinOnly=true when publishing the Windows installer (a runtime id for Windows cannot restore the Android target). -->
-        <TargetFrameworks Condition="'$(WinOnly)' == 'true'">net10.0-windows10.0.19041.0</TargetFrameworks>
+        <TargetFrameworks Condition="'$(WinOnly)' == 'true' or '$(Store)' == 'true'">net10.0-windows10.0.19041.0</TargetFrameworks>
 
         <!-- Note for MacCatalyst:
             The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
@@ -47,6 +47,11 @@
         <!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
         <!-- Unpackaged while developing; the MSIX package for the Microsoft Store comes in milestone 7. -->
         <WindowsPackageType>None</WindowsPackageType>
+        <!-- Microsoft Store package: tools\Build-StorePackage.ps1 passes -p:Store=true. The Store signs it. -->
+        <WindowsPackageType Condition="'$(Store)' == 'true'">MSIX</WindowsPackageType>
+        <SelfContained Condition="'$(Store)' == 'true'">true</SelfContained>
+        <GenerateAppxPackageOnBuild Condition="'$(Store)' == 'true'">true</GenerateAppxPackageOnBuild>
+        <AppxPackageSigningEnabled Condition="'$(Store)' == 'true'">false</AppxPackageSigningEnabled>
         <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
 
         <!-- EF Core + Blazor need reflection: trimming breaks them in Release. -->

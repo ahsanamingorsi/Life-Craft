@@ -36,7 +36,8 @@ No account. No login. No cloud. Your data stays on your own device.
 - **Habits, goals and reviews**, a focus timer, points and insights.
 - **Daily prayers** (optional): can be switched off in Settings.
 - **Phone and PC sync** over your own Wi-Fi, encrypted. No server.
-- Dark and light themes.
+- **Your look:** light or dark theme (or the same as your device), and any app colour you like.
+- A clean layout: a labelled sidebar on PC, a bottom bar on the phone, and a home screen that shows what comes next.
 
 ## Install
 

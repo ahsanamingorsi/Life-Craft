@@ -10,7 +10,10 @@ Life OS is now **Life Craft**.
 - Start and end times for every kind of task.
 - One day timeline with free time and clash warnings.
 - Reminders for classes, travel and tasks, even when the app is closed.
-- Jobs, a new timer, a flatter design and a phone layout.
+- A new look: sidebar on PC, bottom bar on the phone, and a home screen that starts with what comes next.
+- Welcome screens, light and dark themes that can follow your device, and a choice of app colour.
+- A new name and logo.
+- Jobs and a new timer.
 - Daily prayers can be switched off.
 - Android: an "Update available" button.
 

@@ -41,7 +41,8 @@ powershell -ExecutionPolicy Bypass -File tools\Build-Android.ps1
 
 1. **First sync the old Life OS app with your PC** (Settings → Sync).
 2. Install `publish\release\LifeCraft-Android.apk`. It appears next to the old app. Restore your backup in Life Craft on the PC, then pair the phone.
-3. Check: name screen, sync, a reminder with the app closed, a reminder after restarting the phone, the timer notification.
+3. Check: welcome and name screen, sync (scan the QR code), a reminder with the app closed, a reminder after restarting the phone,
+   the timer notification, the theme following the phone, and an app colour from Settings.
 4. Uninstall the old app when your data is there.
 
 If reminders are late on a Samsung phone, set **Settings → Apps → Life Craft → Battery → Unrestricted**.

@@ -175,6 +175,15 @@ a.hm-stat:hover { border-color: var(--lo-primary); }
 }
 button.db-prayer { cursor: pointer; width: 100%; font: inherit; color: inherit; border: 1px solid var(--lo-border-soft); background: var(--lo-surface-2); }
 
+/* Text and ticks on the main colour stay readable in every theme and colour */
+.in-badge, .hb-day.on, .hb-mini-item.done .hb-mini-dot, .cl-item.is-done .cl-dot, .db-check.done { color: var(--lo-on-primary) !important; }
+.in-badge, .hb-day.on { background: var(--lo-primary) !important; box-shadow: none !important; }
+/* Five prayers side by side on narrow phones */
+@media (max-width: 420px) {
+    .db-prayers .db-prayer { font-size: 12px; padding-left: 2px; padding-right: 2px; min-width: 0; }
+    .db-prayers .db-prayer span { max-width: 100%; text-align: center; }
+}
+
 /* Colour choice in Settings */
 .sw-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .sw { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 62px; min-height: 66px; padding: 8px 6px; border: 1px solid var(--lo-border-soft); border-radius: 12px; background: var(--lo-surface-2); color: var(--lo-text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }

@@ -35,7 +35,8 @@ Life Craft works offline. There is no account and no cloud: your data stays on y
 - Habits, goals, reviews and a focus timer
 - Optional daily prayer tracking
 - Offline, no account, backups you control
-- Dark and light themes
+- Light and dark themes, and your choice of app colour
+- A home screen that shows what comes next
 
 ## Search terms (up to 7)
 

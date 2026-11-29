@@ -1,0 +1,189 @@
+@page "/university"
+@inherits OwningComponentBase
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Models
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@using Microsoft.EntityFrameworkCore
+@inject AppUi Ui
+
+@if (semesters == null)
+{
+    <p class="db-empty">Loading…</p>
+}
+else
+{
+    var current = semesters.FirstOrDefault(s => s.Id == selected);
+    <div class="db">
+        <div class="db-head">
+            <div>
+                <div class="db-date">University</div>
+                <h1 class="db-title">Your classes, on time.</h1>
+                @if (current != null)
+                {
+                    <div class="db-muted db-small">@current.Name · @current.StartDate.ToString("d MMM") – @current.EndDate.ToString("d MMM yyyy")@(current.EndDate < DateTime.Today ? " · ended" : current.StartDate > DateTime.Today ? " · not started yet" : "")</div>
+                }
+            </div>
+            <div class="db-actions">
+                @if (semesters.Count > 1)
+                {
+                    <select class="lo-select lo-select-sm" aria-label="Semester" value="@selected" @onchange="SetSemester">
+                        @foreach (var s in semesters) { <option value="@s.Id">@s.Name</option> }
+                    </select>
+                }
+                @if (current != null)
+                {
+                    <button type="button" class="lo-btn" @onclick='() => Ui.Open("semester", current.Id)'>Edit semester</button>
+                    <button type="button" class="lo-btn" @onclick='() => Ui.Open("semester")'>New semester</button>
+                    <button type="button" class="lo-btn" @onclick='() => Ui.Open("class-off")'>Add holiday</button>
+                    <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("class")'><Icon Name="plus" /> Add class</button>
+                }
+            </div>
+        </div>
+
+        @if (current == null)
+        {
+            <section class="db-card">
+                <div class="empty-state">
+                    <span class="empty-ico"><Icon Name="university" /></span>
+                    <strong>Start with your semester</strong>
+                    <span class="db-muted db-small">Add the semester dates, then each class with its day and time.</span>
+                    <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("semester")'><Icon Name="plus" /> Add semester</button>
+                </div>
+            </section>
+        }
+        else
+        {
+            @if (today != null && (today.Items.Any(i => i.Kind == "Class") || today.Holiday != null))
+            {
+                var todayClasses = today.Items.Where(i => i.Kind == "Class" && !i.IsCancelled).ToList();
+                int now = PlanService.NowMinutes();
+                var next = todayClasses.FirstOrDefault(i => i.End > now);
+                <section class="db-card uni-today">
+                    <strong>@(today.Holiday != null ? "Holiday today" : $"{todayClasses.Count} class{(todayClasses.Count == 1 ? "" : "es")} today")</strong>
+                    <span class="db-muted db-small">
+                        @if (next != null) { @(next.Start <= now ? $"Now: {next.Title} until {TimeText.Of(next.End)}" : $"Next: {next.Title} at {TimeText.Of(next.Start)}") }
+                        else if (todayClasses.Any()) { @("All classes are finished.") }
+                    </span>
+                    <a class="db-link" href="plan">Open today's timeline</a>
+                </section>
+            }
+
+            var mine = classes.Where(c => c.SemesterId == current.Id).ToList();
+            if (!mine.Any())
+            {
+                <section class="db-card">
+                    <div class="empty-state">
+                        <span class="empty-ico"><Icon Name="clock" /></span>
+                        <strong>No classes yet</strong>
+                        <span class="db-muted db-small">Add each class with its days, start time and end time.</span>
+                        <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("class")'><Icon Name="plus" /> Add class</button>
+                    </div>
+                </section>
+            }
+            else
+            {
+                <div class="db-grid-2">
+                    @foreach (var w in TaskService.WeekDays.Where(w => mine.Any(c => (c.DaysMask & w.Bit) != 0)))
+                    {
+                        var list = mine.Where(c => (c.DaysMask & w.Bit) != 0).OrderBy(c => c.StartMinutes).ToList();
+                        <section class="db-card" aria-label="@(w.Long + " classes")" @key="w.Bit">
+                            <div class="db-card-head">
+                                <h2 class="db-h2">@w.Long@(w.Bit == TaskService.DayBit(DateTime.Today.DayOfWeek) ? " · today" : "")</h2>
+                                <span class="db-muted db-small">@TimeText.Range(list.Min(c => c.StartMinutes), list.Max(c => c.EndMinutes))</span>
+                            </div>
+                            <ol class="tl">
+                                @foreach (var c in list)
+                                {
+                                    <li class="tl-item k-class" @key="c.Id">
+                                        <div class="tl-time lo-num"><strong>@TimeText.Of(c.StartMinutes)</strong><span>@TimeText.Of(c.EndMinutes)</span></div>
+                                        <div class="db-task-body">
+                                            <div class="db-task-title">@c.Title</div>
+                                            <div class="db-task-meta">@ClassMeta(c)</div>
+                                            @if (c.StudySubject != null) { <a class="db-link db-small" href="studies/@c.StudySubjectId">Notes and tasks: @c.StudySubject.Name</a> }
+                                        </div>
+                                        <div class="tl-actions">
+                                            <button type="button" class="lo-btn lo-btn-sm" aria-label="Cancel one day of @c.Title" @onclick='() => Ui.Open("class-off", c.Id)'>Cancel a day</button>
+                                            <button type="button" class="lo-btn lo-btn-sm" aria-label="Edit @c.Title" @onclick='() => Ui.Open("class", c.Id)'>Edit</button>
+                                        </div>
+                                    </li>
+                                }
+                            </ol>
+                        </section>
+                    }
+                </div>
+            }
+
+            @if (offs.Any())
+            {
+                <section class="db-card" aria-labelledby="offTitle">
+                    <h2 id="offTitle" class="db-h2">Coming holidays and cancelled classes</h2>
+                    <div class="db-task-list">
+                        @foreach (var o in offs)
+                        {
+                            <div class="db-task" @key="o.Id">
+                                <div class="db-task-body">
+                                    <div class="db-task-title">@(o.ClassSlot?.Title ?? "Holiday")</div>
+                                    <div class="db-task-meta">@o.Date.ToString("dddd, d MMM")@(string.IsNullOrWhiteSpace(o.Note) ? "" : " · " + o.Note)</div>
+                                </div>
+                                <button type="button" class="lo-btn lo-btn-sm" aria-label="Remove day off on @o.Date.ToString("d MMM")" @onclick="() => RemoveOff(o.Id)">Remove</button>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+        }
+    </div>
+}
+
+@code {
+    private List<Semester>? semesters;
+    private List<ClassSlot> classes = new();
+    private List<ClassOff> offs = new();
+    private DayTimeline? today;
+    private int selected;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Ui.DataChanged += OnDataChanged;
+        await LoadAsync();
+    }
+
+    private void OnDataChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) Ui.DataChanged -= OnDataChanged;
+        base.Dispose(disposing);
+    }
+
+    private async Task LoadAsync()
+    {
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var day = DateTime.Today;
+        var all = await db.Semesters.AsNoTracking().OrderByDescending(s => s.StartDate).ToListAsync();
+        if (all.All(s => s.Id != selected))
+            selected = (all.FirstOrDefault(s => s.StartDate <= day && s.EndDate >= day) ?? all.FirstOrDefault())?.Id ?? 0;
+        classes = await db.ClassSlots.AsNoTracking().Include(c => c.StudySubject).ToListAsync();
+        offs = await db.ClassOffs.AsNoTracking().Include(o => o.ClassSlot).Where(o => o.Date >= day).OrderBy(o => o.Date).Take(30).ToListAsync();
+        today = await TimelineService.BuildAsync(db, day);
+        semesters = all;
+    }
+
+    private void SetSemester(ChangeEventArgs e) => selected = int.TryParse(e.Value as string, out var id) ? id : selected;
+
+    private static string ClassMeta(ClassSlot c) => string.Join(" · ", new[]
+    {
+        c.ClassType, string.IsNullOrWhiteSpace(c.Room) ? null : "Room " + c.Room, c.Teacher,
+    }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+    private async Task RemoveOff(int id)
+    {
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var row = await db.ClassOffs.FindAsync(id);
+        if (row != null) { db.ClassOffs.Remove(row); await db.SaveChangesAsync(); Ui.Toast("Removed"); }
+        Ui.NotifyDataChanged();
+    }
+}

@@ -1,0 +1,203 @@
+@page "/jobs/{Id:int}"
+@inherits OwningComponentBase
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Models
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@using Microsoft.EntityFrameworkCore
+@inject LifeOS.App.Services.AppUi Ui
+@inject LifeOS.App.Services.FocusTimer Timer
+@inject NavigationManager Nav
+
+@if (notFound)
+{
+    <div class="db"><section class="db-card"><div class="empty-state"><strong>This job no longer exists</strong><a class="lo-btn lo-btn-primary" href="jobs">Back to jobs</a></div></section></div>
+}
+else if (job == null)
+{
+    <p class="db-empty">Loading…</p>
+}
+else
+{
+    var j = job;
+    <div class="db">
+        <div class="db-head">
+            <div style="min-width:0;">
+                <a class="db-link" href="jobs">← Jobs</a>
+                <h1 class="db-title">@j.Name</h1>
+                <div class="lo-chips">
+                    @if (!string.IsNullOrWhiteSpace(j.Company)) { <span class="db-badge">@j.Company</span> }
+                    @if (!string.IsNullOrWhiteSpace(j.Role)) { <span class="db-badge">@j.Role</span> }
+                    <span class="db-badge">@j.Status</span>
+                </div>
+            </div>
+            <div class="db-actions">
+                <button type="button" class="lo-btn" @onclick='() => Ui.Open("job", Id)'>Edit job</button>
+                <button type="button" class="lo-btn lo-btn-danger" @onclick="() => confirmJob = true">Delete</button>
+                <button type="button" class="lo-btn" @onclick="StartTimer"><Icon Name="clock" /> Start timer</button>
+                <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("job-log", Id)'><Icon Name="plus" /> Log hours</button>
+            </div>
+        </div>
+
+        <div class="db-grid-levels">
+            <div class="db-level"><span class="db-muted db-tiny">Tasks done</span><span class="db-level-pct lo-num">@tasks!.Count(t => t.IsCompleted) / @tasks.Count</span><div class="db-bar" role="presentation"><span style="width:@Math.Clamp(j.ProgressPercent, 0, 100)%"></span></div></div>
+            <div class="db-level"><span class="db-muted db-tiny">Total hours</span><span class="db-level-pct lo-num">@j.HoursLogged.ToString("0.#")h</span><span class="db-muted db-tiny">logged</span></div>
+            <div class="db-level"><span class="db-muted db-tiny">This week</span><span class="db-level-pct lo-num">@WeekHours.ToString("0.#")h</span><span class="db-muted db-tiny">@(j.WeeklyTargetHours > 0 ? $"of {j.WeeklyTargetHours:0.#}h target" : "no target")</span></div>
+            <div class="db-level"><span class="db-muted db-tiny">Last 7 days</span><span class="db-level-pct lo-num">@Last7.Sum().ToString("0.#")h</span>
+                <div class="mini-bars" role="img" aria-label="Hours per day, last 7 days">@foreach (var h in Last7) { <span style="height:@(Math.Clamp(h / MaxLast7 * 100, h > 0 ? 12 : 4, 100))%" class="@(h > 0 ? "on" : "")"></span> }</div>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(j.Notes)) { <section class="db-card"><p class="db-small" style="margin:0;white-space:pre-wrap;">@j.Notes</p></section> }
+
+        <div class="db-grid-2">
+            <section class="db-card">
+                <div class="db-card-head">
+                    <h2 class="db-h2">Tasks</h2>
+                    <button type="button" class="lo-btn lo-btn-sm" @onclick='() => Ui.Open("job-task", Id)'><Icon Name="plus" /> Add</button>
+                </div>
+                <div class="db-task-list">
+                    @if (!tasks.Any()) { <p class="db-empty">No tasks yet. Add what you need to do for this job.</p> }
+                    @foreach (var t in tasks)
+                    {
+                        bool overdue = !t.IsCompleted && t.DueDate.HasValue && t.DueDate.Value.Date < DateTime.Today;
+                        <div class="db-task @(t.IsCompleted ? "is-done" : "") @(overdue ? "is-overdue" : "")" @key="t.Id">
+                            <button type="button" class="db-check @(t.IsCompleted ? "done" : "")" aria-label="@(t.IsCompleted ? "Mark as not done" : "Mark as done"): @t.Title" @onclick="() => ToggleTask(t.Id)">@if (t.IsCompleted) { <Icon Name="tick" /> }</button>
+                            <div class="db-task-body">
+                                <div class="db-task-title">@t.Title</div>
+                                @if (t.DueDate.HasValue) { <div class="db-task-meta">@(overdue ? "Overdue · " : "Due ")@t.DueDate.Value.ToString("dd MMM")@(t.StartMinutes == null ? "" : " · " + LifeOS.MVC.Services.TimeText.Range(t.StartMinutes, t.EndMinutes))</div> }
+                            </div>
+                            <button type="button" class="lo-btn lo-btn-sm" @onclick='() => Ui.Open("job-task-edit", t.Id)'>Edit</button>
+                            <button type="button" class="lo-btn lo-btn-sm lo-btn-danger" @onclick="() => pendingTask = t">Delete</button>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <section class="db-card">
+                <div class="db-card-head">
+                    <h2 class="db-h2">Work log</h2>
+                    <button type="button" class="lo-btn lo-btn-sm" @onclick='() => Ui.Open("job-log", Id)'><Icon Name="plus" /> Log</button>
+                </div>
+                <div class="db-task-list">
+                    @if (!logs!.Any()) { <p class="db-empty">No hours logged yet. Use the timer or log by hand.</p> }
+                    @foreach (var l in logs.Take(10))
+                    {
+                        <div class="db-task" @key="l.Id">
+                            <div class="db-task-body">
+                                <div class="db-task-title">@l.Hours.ToString("0.##")h @(string.IsNullOrEmpty(l.Note) ? "" : "— " + l.Note)</div>
+                                <div class="db-task-meta">@l.LogDate.ToString("dd MMM yyyy")</div>
+                            </div>
+                            <button type="button" class="lo-btn lo-btn-sm lo-btn-danger" aria-label="Delete log" @onclick="() => pendingLog = l">Delete</button>
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+    </div>
+}
+
+<ConfirmModal Open="@confirmJob" Title="Delete this job?" Message="@($"'{job?.Name}' with all its tasks and logs will be deleted.")" Detail="This cannot be undone." OnConfirm="DeleteJob" OnCancel="CancelJob" />
+<ConfirmModal Open="@(pendingTask != null)" Title="Delete this task?" Message="@($"'{pendingTask?.Title}' will be removed.")" OnConfirm="ConfirmTask" OnCancel="CancelTask" />
+<ConfirmModal Open="@(pendingLog != null)" Title="Delete this log?" Message="@($"{pendingLog?.Hours:0.##}h on {pendingLog?.LogDate:dd MMM yyyy} will be removed.")" OnConfirm="ConfirmLog" OnCancel="CancelLog" />
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Job? job;
+    private List<JobTask>? tasks;
+    private List<JobLog>? logs;
+    private bool notFound, confirmJob;
+    private JobTask? pendingTask;
+    private JobLog? pendingLog;
+
+    private double WeekHours => logs!.Where(l => l.LogDate >= ProductivityService.WeekStart(DateTime.Today)).Sum(l => l.Hours);
+    private double[] Last7 => Enumerable.Range(0, 7).Select(i => DateTime.Today.AddDays(i - 6))
+        .Select(d => logs!.Where(x => x.LogDate.Date == d).Sum(x => x.Hours)).ToArray();
+    private double MaxLast7 => Math.Max(1, Last7.Max());
+
+    protected override async Task OnInitializedAsync()
+    {
+        Ui.DataChanged += OnDataChanged;
+        await LoadAsync();
+    }
+
+    private void OnDataChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) Ui.DataChanged -= OnDataChanged;
+        base.Dispose(disposing);
+    }
+
+    private async Task LoadAsync()
+    {
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        job = await db.Jobs.AsNoTracking().Include(x => x.Tasks).Include(x => x.Logs).FirstOrDefaultAsync(x => x.Id == Id);
+        notFound = job == null;
+        if (job == null) return;
+        logs = job.Logs.OrderByDescending(x => x.LogDate).ThenByDescending(x => x.LoggedAt).ToList();
+        tasks = job.Tasks.OrderBy(x => x.IsCompleted).ThenBy(x => x.DueDate ?? DateTime.MaxValue).ThenBy(x => x.Title).ToList();
+    }
+
+    private void StartTimer()
+    {
+        if (job == null) return;
+        if (Timer.IsRunning) { Ui.Toast("A focus timer is already running."); if (!Timer.IsOpen) Timer.Toggle(); return; }
+        Timer.SetTarget("Job", job.Id, job.Name);
+        Timer.SetMinutes(25);
+        Timer.Start();
+        if (!Timer.IsOpen) Timer.Toggle();
+    }
+
+    private void CancelJob() => confirmJob = false;
+    private void CancelTask() => pendingTask = null;
+    private void CancelLog() => pendingLog = null;
+
+    private async Task DeleteJob()
+    {
+        confirmJob = false;
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var row = await db.Jobs.FindAsync(Id);
+        if (row == null) return;
+        var name = row.Name;
+        db.Jobs.Remove(row);
+        await db.SaveChangesAsync();
+        Ui.Toast($"'{name}' deleted");
+        Nav.NavigateTo("jobs");
+    }
+
+    private async Task ToggleTask(int id)
+    {
+        using var scope = ScopedServices.CreateScope();
+        await JobTaskItems.ToggleAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), id);
+        Ui.NotifyDataChanged();
+    }
+
+    private async Task ConfirmTask()
+    {
+        var t = pendingTask; pendingTask = null;
+        if (t == null) return;
+        using var scope = ScopedServices.CreateScope();
+        await JobTaskItems.DeleteAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), t.Id);
+        Ui.Toast("Task removed");
+        Ui.NotifyDataChanged();
+    }
+
+    private async Task ConfirmLog()
+    {
+        var l = pendingLog; pendingLog = null;
+        if (l == null) return;
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var row = await db.JobLogs.FindAsync(l.Id);
+        if (row == null) return;
+        db.JobLogs.Remove(row);
+        await db.SaveChangesAsync();
+        await JobProgress.RecalculateAsync(db, Id);
+        Ui.Toast("Log removed");
+        Ui.NotifyDataChanged();
+    }
+}

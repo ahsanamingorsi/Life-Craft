@@ -1,14 +1,25 @@
-﻿@inherits OwningComponentBase
+@inherits OwningComponentBase
 @using LifeOS.MVC.Data
 @using LifeOS.App.Services
 @using LifeOS.App.Services.Sync
 @inject SyncServer Server
 @inject SyncClient Client
 @inject LifeOS.App.Services.AppUi Ui
+@inject IJSRuntime JS
+
+@if (scanning)
+{
+    <div class="qr-overlay" role="dialog" aria-modal="true" aria-label="Scan the QR code">
+        <video id="qrVideo" class="qr-video" muted playsinline></video>
+        <div class="qr-frame" aria-hidden="true"></div>
+        <div class="qr-hint">Point the camera at the QR code shown on your PC</div>
+        <button type="button" class="lo-btn qr-cancel" @onclick="CancelScan">Cancel</button>
+    </div>
+}
 
 <section class="db-card" aria-labelledby="syncTitle">
     <div class="db-card-head"><h2 id="syncTitle" class="db-h2">Phone &amp; PC sync</h2></div>
-    <p class="db-muted db-small" style="margin-top:0;">Your data is copied between your PC and phone over your own Wi-Fi. Nothing goes to the internet. Both devices must be on the same Wi-Fi, and Life OS must be open on the PC. Everything stays encrypted with your pairing code.</p>
+    <p class="db-muted db-small" style="margin-top:0;">Your data is copied between your PC and phone over your own Wi-Fi. Nothing goes to the internet. Both devices must be on the same Wi-Fi, and Life Craft must be open on the PC. Everything stays encrypted with your pairing code.</p>
 
     @if (showServer)
     {
@@ -20,11 +31,15 @@
                 <div class="db-muted db-tiny">Pairing code (type this on your phone)</div>
                 <div class="sy-code lo-num">@pairCode</div>
                 <div class="db-muted db-tiny">PC address: <span class="lo-num">@(addresses.Count == 0 ? "not connected to Wi-Fi" : string.Join("  or  ", addresses))</span></div>
+                <div class="sy-qr-row">
+                    <div id="syncQr" class="sy-qr" role="img" aria-label="QR code with the pairing code and PC address"></div>
+                    <div class="db-small">On your phone open Life Craft, then Settings, then <strong>Scan QR code</strong>, and point the camera here. No typing needed.</div>
+                </div>
                 <div class="lo-form-actions" style="justify-content:flex-start;margin-top:8px;">
                     <button type="button" class="lo-btn lo-btn-sm" @onclick="NewCode">Make a new code</button>
                 </div>
             </div>
-            <p class="db-muted db-tiny">The first time, Windows may ask to allow Life OS on your network. Choose "Private networks". @Server.LastMessage</p>
+            <p class="db-muted db-tiny">The first time, Windows may ask to allow Life Craft on your network. Choose "Private networks". @Server.LastMessage</p>
         }
         else if (Server.LastMessage != null) { <p class="db-muted db-tiny">@Server.LastMessage</p> }
     }
@@ -44,8 +59,9 @@
                 </div>
             </div>
             <div class="lo-form-actions" style="justify-content:flex-start;flex-wrap:wrap;">
-                <button type="button" class="lo-btn" @onclick="Find" disabled="@finding">@(finding ? "Searchingâ€¦" : "Find my PC")</button>
-                <button type="button" class="lo-btn lo-btn-primary" @onclick="SaveAndSync" disabled="@Client.Busy">@(Client.Busy ? "Syncingâ€¦" : "Save and sync")</button>
+                <button type="button" class="lo-btn lo-btn-primary" @onclick="ScanQr" disabled="@(Client.Busy || scanning)"><Icon Name="search" /> Scan QR code</button>
+                <button type="button" class="lo-btn" @onclick="Find" disabled="@finding">@(finding ? "Searching…" : "Find my PC")</button>
+                <button type="button" class="lo-btn lo-btn-primary" @onclick="SaveAndSync" disabled="@Client.Busy">@(Client.Busy ? "Syncing…" : "Save and sync")</button>
                 @if (paired) { <button type="button" class="lo-btn" @onclick="Forget">Forget this PC</button> }
             </div>
         </div>
@@ -53,7 +69,10 @@
         {
             <div class="lo-form-actions" style="justify-content:flex-start;">
                 <button type="button" class="lo-btn" @onclick="SyncNow" disabled="@Client.Busy">Sync now</button>
-                <span class="db-muted db-small">@(Client.LastMessage ?? "Syncs by itself when the app opens and every 10 minutes.")</span>
+                <span class="sy-status @(Client.PcReachable == true ? "on" : Client.PcReachable == false ? "off" : "")">
+                    @(Client.PcReachable == true ? "● Connected, syncing automatically" : Client.PcReachable == false ? "○ PC not reachable, will keep trying" : "○ Connecting…")
+                </span>
+                <span class="db-muted db-small">@(Client.LastMessage ?? "Any change on your PC or phone is copied by itself, within seconds.")</span>
             </div>
         }
         @if (message != null) { <div class="lo-flash" role="status">@message</div> }
@@ -81,10 +100,74 @@
         Server.Changed += OnChanged; Client.Changed += OnChanged;
     }
 
+    private bool scanning;
+    private DotNetObjectReference<SyncSettings>? self;
+
+    /// <summary>What the QR code holds: the pairing code and every address of this PC.</summary>
+    private string QrText => $"lifeos://sync?c={pairCode}&h={string.Join(",", addresses.Select(a => a + ":" + SyncProtocol.TcpPort))}";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (showServer && Server.IsRunning && addresses.Count > 0)
+        {
+            try { await JS.InvokeVoidAsync("lifeosQr.render", "syncQr", QrText); }
+            catch (JSException) { }
+        }
+    }
+
+    private async Task ScanQr()
+    {
+        message = null;
+        if (OperatingSystem.IsAndroid())
+        {
+            var status = await Microsoft.Maui.ApplicationModel.Permissions.RequestAsync<Microsoft.Maui.ApplicationModel.Permissions.Camera>();
+            if (status != Microsoft.Maui.ApplicationModel.PermissionStatus.Granted)
+            {
+                message = "Allow the camera to scan the QR code (or type the address and code instead).";
+                return;
+            }
+        }
+        scanning = true;
+        StateHasChanged();
+        await Task.Delay(150); // let the video element appear
+        self ??= DotNetObjectReference.Create(this);
+        string result;
+        try { result = await JS.InvokeAsync<string>("lifeosQr.start", "qrVideo", self); }
+        catch (JSException ex) { result = ex.Message; }
+        if (result != "ok") { scanning = false; message = "Could not open the camera (" + result + "). Type the address and code instead."; }
+    }
+
+    private async Task CancelScan()
+    {
+        scanning = false;
+        try { await JS.InvokeVoidAsync("lifeosQr.stop"); } catch (JSException) { }
+    }
+
+    [JSInvokable]
+    public Task OnQrScanned(string text) => InvokeAsync(async () =>
+    {
+        scanning = false;
+        const string prefix = "lifeos://sync?";
+        if (!text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) { message = "That QR code is not a Life Craft pairing code."; StateHasChanged(); return; }
+        string? c = null, h = null;
+        foreach (var part in text[prefix.Length..].Split('&'))
+        {
+            var kv = part.Split('=', 2);
+            if (kv.Length != 2) continue;
+            if (kv[0] == "c") c = Uri.UnescapeDataString(kv[1]);
+            else if (kv[0] == "h") h = Uri.UnescapeDataString(kv[1]);
+        }
+        if (!SyncProtocol.IsValidCode(c) || string.IsNullOrWhiteSpace(h)) { message = "That QR code is not valid."; StateHasChanged(); return; }
+        host = h; peerCode = c!;
+        StateHasChanged();
+        await SaveAndSync();
+        StateHasChanged();
+    });
+
     private void OnChanged() => InvokeAsync(StateHasChanged);
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { Server.Changed -= OnChanged; Client.Changed -= OnChanged; }
+        if (disposing) { Server.Changed -= OnChanged; Client.Changed -= OnChanged; self?.Dispose(); }
         base.Dispose(disposing);
     }
 
@@ -104,7 +187,7 @@
         var ip = await SyncDiscovery.FindPcAsync();
         finding = false;
         if (ip != null) { host = ip; message = "Found your PC: " + ip; }
-        else message = "Could not find the PC automatically. Check that Life OS is open on the PC with sync turned on, then type the address shown there.";
+        else message = "Could not find the PC automatically. Check that Life Craft is open on the PC with sync turned on, then type the address shown there.";
     }
 
     private async Task SaveAndSync()

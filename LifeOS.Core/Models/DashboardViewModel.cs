@@ -18,6 +18,7 @@ namespace LifeOS.MVC.Models
         public int TasksDoneToday { get; set; }
 
         // ── Spiritual today ───────────────────────────────────────────
+        public bool ShowPrayers { get; set; } = true;
         public int PrayersDone { get; set; }
         public int PrayersTotal { get; set; } = 5;
         public bool[] PrayerFlags { get; set; } = new bool[5];   // Fajr, Dhuhr, Asr, Maghrib, Isha

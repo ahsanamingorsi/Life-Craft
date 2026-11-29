@@ -1,0 +1,133 @@
+@page "/travel"
+@inherits OwningComponentBase
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Models
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@using Microsoft.EntityFrameworkCore
+@inject AppUi Ui
+
+@if (blocks == null)
+{
+    <p class="db-empty">Loading…</p>
+}
+else
+{
+    <div class="db">
+        <div class="db-head">
+            <div>
+                <div class="db-date">Travel</div>
+                <h1 class="db-title">Use the time on the way.</h1>
+                <div class="db-muted db-small">@(todayMinutes == 0 ? "No travel today." : $"Today: {TimeText.Duration(todayMinutes)} of travel.")</div>
+            </div>
+            <div class="db-actions">
+                <button type="button" class="lo-btn" @onclick='() => Ui.Open("travel")'><Icon Name="travel" /> Add travel time</button>
+                <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("travel-task")'><Icon Name="plus" /> Travel task</button>
+            </div>
+        </div>
+
+        <div class="db-grid-2">
+            <section class="db-card" aria-labelledby="ttTitle">
+                <h2 id="ttTitle" class="db-h2">Travel tasks for today</h2>
+                @if (!tasks.Any())
+                {
+                    <div class="empty-state">
+                        <span class="empty-ico"><Icon Name="tasks" /></span>
+                        <strong>No travel tasks</strong>
+                        <span class="db-muted db-small">Add something you can do on the way, or tick "Travel task" on any task.</span>
+                        <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("travel-task")'><Icon Name="plus" /> Travel task</button>
+                    </div>
+                }
+                <div class="db-task-list">
+                    @foreach (var t in tasks)
+                    {
+                        <div class="db-task @(t.IsDone ? "is-done" : "")" @key="@(t.Kind + t.Id)">
+                            <button type="button" class="db-check @(t.IsDone ? "done" : "")" disabled="@busy"
+                                    aria-label="@(t.IsDone ? "Mark as not done" : "Mark as done"): @t.Title" @onclick="() => Toggle(t)">
+                                @if (t.IsDone) { <Icon Name="tick" /> }
+                            </button>
+                            <div class="db-task-body">
+                                <div class="db-task-title">@t.Title</div>
+                                @if (t.Detail.Length > 0) { <div class="db-task-meta">@t.Detail</div> }
+                            </div>
+                            <button type="button" class="lo-btn lo-btn-sm" aria-label="Edit @t.Title" @onclick="() => TaskActions.Edit(Ui, t.Kind, t.Id, DateTime.Today)">Edit</button>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <section class="db-card" aria-labelledby="tbTitle">
+                <h2 id="tbTitle" class="db-h2">Travel times</h2>
+                @if (!blocks.Any())
+                {
+                    <div class="empty-state">
+                        <span class="empty-ico"><Icon Name="travel" /></span>
+                        <strong>No travel time yet</strong>
+                        <span class="db-muted db-small">Add your trip to university and your way back.</span>
+                        <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("travel")'><Icon Name="plus" /> Add travel time</button>
+                    </div>
+                }
+                <ol class="tl">
+                    @foreach (var b in blocks)
+                    {
+                        <li class="tl-item k-travel" @key="b.Id">
+                            <div class="tl-time lo-num"><strong>@TimeText.Of(b.StartMinutes)</strong><span>@TimeText.Of(b.EndMinutes)</span></div>
+                            <div class="db-task-body">
+                                <div class="db-task-title">@b.Title</div>
+                                <div class="db-task-meta">@Days(b.DaysMask) · @TimeText.Duration(b.EndMinutes - b.StartMinutes)@(b.OnlyOnClassDays ? " · class days only" : "")</div>
+                            </div>
+                            <div class="tl-actions">
+                                <button type="button" class="lo-btn lo-btn-sm" aria-label="Edit @b.Title" @onclick='() => Ui.Open("travel", b.Id)'>Edit</button>
+                            </div>
+                        </li>
+                    }
+                </ol>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    private List<TravelBlock>? blocks;
+    private List<TravelTask> tasks = new();
+    private int todayMinutes;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Ui.DataChanged += OnDataChanged;
+        await LoadAsync();
+    }
+
+    private void OnDataChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) Ui.DataChanged -= OnDataChanged;
+        base.Dispose(disposing);
+    }
+
+    private async Task LoadAsync()
+    {
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        tasks = await TimelineService.TravelTasksAsync(db, DateTime.Today);
+        todayMinutes = (await TimelineService.BuildAsync(db, DateTime.Today)).Items.Where(i => i.Kind == "Travel").Sum(i => i.End - i.Start);
+        blocks = await db.TravelBlocks.AsNoTracking().OrderBy(b => b.StartMinutes).ToListAsync();
+    }
+
+    private static string Days(int mask) => mask == 127 ? "Every day" : string.Join(", ", TaskService.WeekDays.Where(w => (mask & w.Bit) != 0).Select(w => w.Short));
+
+    private async Task Toggle(TravelTask t)
+    {
+        busy = true;
+        try
+        {
+            using var scope = ScopedServices.CreateScope();
+            var state = await TaskActions.ToggleAsync(scope.ServiceProvider, t.Kind, t.Id, DateTime.Today);
+            if (state != null) Ui.Toast(state.Value ? $"Done: {t.Title}" : $"Reopened: {t.Title}");
+            Ui.NotifyDataChanged();
+        }
+        finally { busy = false; }
+    }
+}

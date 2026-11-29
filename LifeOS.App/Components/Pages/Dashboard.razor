@@ -1,4 +1,4 @@
-@page "/"
+﻿@page "/"
 @inherits OwningComponentBase
 @using LifeOS.MVC.Data
 @using LifeOS.MVC.Models
@@ -15,102 +15,110 @@
 else
 {
     var focus = ComputeFocus();
-    <div class="db">
-        <div class="db-head">
+    int nowMin = LifeOS.App.Services.PlanService.NowMinutes();
+    var nowItem = timeline?.Open.FirstOrDefault(i => i.Start <= nowMin && i.End > nowMin);
+    var next = nowItem ?? timeline?.Open.FirstOrDefault(i => i.Start > nowMin);
+
+    <div class="hm">
+        <header class="hm-head">
             <div>
                 <div class="db-date">@vm.Today.ToString("dddd, d MMMM")@if (points != null) { <a class="db-pill" href="insights" style="margin-left:8px;" title="Points and levels">Level @points.Level · @points.Points pts</a> }</div>
-                <h1 class="db-title">@vm.Greeting. Here is your day.</h1>
+                <h1 class="db-title">@vm.Greeting@(userName.Length > 0 ? ", " + userName : "")</h1>
             </div>
-            <div class="db-actions">
-                <button type="button" class="lo-btn" @onclick='() => Ui.Open("study-session")'><Icon Name="studies" /> Log study</button>
-                <button type="button" class="lo-btn" @onclick='() => Ui.Open("skill-log")'><Icon Name="skills" /> Log skill</button>
-                <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("task")'><Icon Name="plus" /> New task</button>
-            </div>
-        </div>
+            <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("task")'><Icon Name="plus" /> New task</button>
+        </header>
 
-        <div class="dx-hero">
-            <section class="dx-focus" aria-labelledby="focusTitle">
-                <div>
-                    <span class="dx-eyebrow"><Icon Name="sparkle" /> @focus.Eyebrow</span>
-                    <h2 id="focusTitle">@focus.Title</h2>
-                    <p>@focus.Sub</p>
-                    @if (focus.Kind == "task")
-                    {
-                        var upNext = vm.Tasks.Where(t => !t.IsCompleted && t.Id != focus.TaskId)
-                            .OrderBy(t => t.IsOverdue ? 0 : 1).ThenBy(t => t.Priority).Take(3).ToList();
-                        if (upNext.Any())
+        @* What is happening now, or what comes next *@
+        <section class="hm-next" aria-labelledby="nextTitle">
+            @if (next != null)
+            {
+                bool running = next == nowItem;
+                <div class="hm-next-main">
+                    <span class="hm-next-ico"><Icon Name="@KindIcon(next.Kind)" /></span>
+                    <div class="hm-next-text">
+                        <div class="hm-eyebrow">@(running ? "Now" : "Next · in " + TimeText.Duration(next.Start - nowMin))</div>
+                        <h2 id="nextTitle">@next.Title</h2>
+                        <div class="hm-sub">@TimeText.Range(next.Start, next.End)@(next.Detail.Length > 0 ? " · " + next.Detail : "")</div>
+                    </div>
+                    <div class="hm-actions">
+                        @if (next.CanToggle)
                         {
-                            <div class="dx-next" aria-label="Up next">
-                                <span class="dx-next-label">Then</span>
-                                @foreach (var n in upNext) { <span class="dx-chip" title="@n.Title">@n.Title</span> }
-                            </div>
+                            <button type="button" class="lo-btn lo-btn-primary" disabled="@busy" @onclick="() => ToggleLine(next)"><Icon Name="tick" /> Mark done</button>
+                            <button type="button" class="lo-btn" @onclick="() => StartFocus(next.Title)"><Icon Name="clock" /> Focus 25 min</button>
                         }
-                    }
-                </div>
-                <div class="dx-focus-actions">
-                    @switch (focus.Kind)
-                    {
-                        case "task":
-                            <button type="button" class="lo-btn lo-btn-primary" disabled="@busy" @onclick="() => ToggleTask(focus.TaskId, focus.Title)"><Icon Name="tick" /> Mark done</button>
-                            <button type="button" class="lo-btn" @onclick="() => StartFocus(focus.Title)"><Icon Name="clock" /> Focus 25 min</button>
-                            <a class="lo-btn" href="tasks">All tasks</a>
-                            break;
-                        case "prayer":
-                            <button type="button" class="lo-btn lo-btn-primary" disabled="@busy" @onclick="() => MarkPrayer(focus.PrayerIndex)"><Icon Name="tick" /> Mark @SpiritualEntry.PrayerNames[focus.PrayerIndex] done</button>
-                            <a class="lo-btn" href="spiritual">Open Spiritual</a>
-                            break;
-                        case "done":
-                            <button type="button" class="lo-btn lo-btn-primary" @onclick='() => StartFocus("Deep work")'><Icon Name="clock" /> Start a focus session</button>
-                            <button type="button" class="lo-btn" @onclick='() => Ui.Open("study-session")'>Log study</button>
-                            <button type="button" class="lo-btn" @onclick='() => Ui.Open("task")'>Add another task</button>
-                            break;
-                        default:
-                            <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("task")'><Icon Name="plus" /> Add a task</button>
-                            <button type="button" class="lo-btn" @onclick='() => Ui.Open("study-session")'>Log study</button>
-                            <button type="button" class="lo-btn" @onclick='() => Ui.Open("goal")'>Set a goal</button>
-                            break;
-                    }
-                </div>
-            </section>
-
-            <section class="db-card dx-side" aria-labelledby="scoreTitle">
-                <div class="db-card-head">
-                    <h2 id="scoreTitle" class="db-h2">Today's productivity</h2>
-                    @if (vm.ScoreChange is int change) { <span class="db-pill @(change < 0 ? "down" : "")">@(change >= 0 ? "+" : "")@change% vs yesterday</span> }
-                </div>
-                <div class="db-score">
-                    <svg class="db-ring" role="img" aria-label="@(vm.HasScore ? $"Productivity score {vm.Score} percent" : "No productivity data yet today")" width="128" height="128" viewBox="0 0 128 128">
-                        <defs>
-                            <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-                                <stop offset="0%" style="stop-color:var(--lo-accent)"></stop>
-                                <stop offset="100%" style="stop-color:var(--lo-primary)"></stop>
-                            </linearGradient>
-                        </defs>
-                        <circle class="db-ring-track" cx="64" cy="64" r="54" fill="none" stroke-width="12"></circle>
-                        @if (vm.HasScore && vm.Score > 0)
+                        else
                         {
-                            <circle class="db-ring-value" cx="64" cy="64" r="54" fill="none" stroke-width="12" stroke-linecap="round"
-                                    stroke-dasharray="@RingDash" transform="rotate(-90 64 64)"></circle>
+                            <a class="lo-btn" href="@(next.Kind == "Travel" ? "travel" : "university")">Open @(next.Kind == "Travel" ? "travel" : "timetable")</a>
                         }
-                        <text class="db-ring-text lo-num" x="64" y="64" text-anchor="middle" font-size="28" font-weight="800">@(vm.HasScore ? vm.Score + "%" : "–")</text>
-                        <text class="db-ring-sub" x="64" y="85" text-anchor="middle" font-size="12">@vm.ScoreLabel</text>
-                    </svg>
-                    <div class="db-parts">
-                        @foreach (var part in vm.ScoreParts)
-                        {
-                            <div class="db-part"><span class="db-muted">@part.Name</span><strong class="lo-num">@part.Value</strong></div>
-                        }
-                        @if (!vm.ScoreParts.Any()) { <span class="db-muted db-small">Complete something today and your score appears here.</span> }
                     </div>
                 </div>
-                <div class="dx-streaks">
-                    <div class="dx-stat"><strong class="lo-num">@vm.TasksDoneToday/@vm.TasksDueToday</strong><span>Tasks today</span></div>
-                    <div class="dx-stat"><strong class="lo-num">@vm.PrayersDone/@vm.PrayersTotal</strong><span>Prayers</span></div>
-                    <div class="dx-stat"><strong class="lo-num"><Icon Name="flame" /> @vm.PrayerStreak</strong><span>Day streak</span></div>
+            }
+            else
+            {
+                <div class="hm-next-main">
+                    <span class="hm-next-ico"><Icon Name="sparkle" /></span>
+                    <div class="hm-next-text">
+                        <div class="hm-eyebrow">@focus.Eyebrow</div>
+                        <h2 id="nextTitle">@focus.Title</h2>
+                        <div class="hm-sub">@focus.Sub</div>
+                    </div>
+                    <div class="hm-actions">
+                        @switch (focus.Kind)
+                        {
+                            case "task":
+                                <button type="button" class="lo-btn lo-btn-primary" disabled="@busy" @onclick="() => ToggleTask(focus.TaskId, focus.Title)"><Icon Name="tick" /> Mark done</button>
+                                <button type="button" class="lo-btn" @onclick="() => StartFocus(focus.Title)"><Icon Name="clock" /> Focus 25 min</button>
+                                break;
+                            case "prayer":
+                                <button type="button" class="lo-btn lo-btn-primary" disabled="@busy" @onclick="() => MarkPrayer(focus.PrayerIndex)"><Icon Name="tick" /> Mark @SpiritualEntry.PrayerNames[focus.PrayerIndex] done</button>
+                                break;
+                            case "done":
+                                <button type="button" class="lo-btn lo-btn-primary" @onclick='() => StartFocus("Deep work")'><Icon Name="clock" /> Start a focus session</button>
+                                break;
+                            default:
+                                <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("task")'><Icon Name="plus" /> Add a task</button>
+                                <button type="button" class="lo-btn" @onclick='() => Ui.Open("class")'><Icon Name="university" /> Add a class</button>
+                                break;
+                        }
+                    </div>
                 </div>
-                <p class="dx-quote">@Motivation</p>
-            </section>
+            }
+            @if (next != null && focus.Kind == "task" && !(next.Kind == "Task" && next.Id == focus.TaskId))
+            {
+                <div class="hm-also">
+                    <span><strong>@focus.Eyebrow:</strong> @focus.Title</span>
+                    <button type="button" class="lo-btn lo-btn-sm" disabled="@busy" @onclick="() => ToggleTask(focus.TaskId, focus.Title)"><Icon Name="tick" /> Done</button>
+                </div>
+            }
+        </section>
+
+        <div class="hm-stats">
+            <a class="hm-stat" href="tasks"><strong class="lo-num">@vm.TasksDoneToday/@vm.TasksDueToday</strong><span>Tasks today</span></a>
+            <a class="hm-stat" href="insights"><strong class="lo-num">@(vm.HasScore ? vm.Score + "%" : "–")</strong><span>Productivity</span></a>
+            <a class="hm-stat" href="plan"><strong class="lo-num">@focusToday min</strong><span>Focused today</span></a>
+            @if (vm.ShowPrayers)
+            {
+                <a class="hm-stat" href="spiritual"><strong class="lo-num">@vm.PrayerStreak</strong><span>Prayer streak, days</span></a>
+            }
+            else
+            {
+                <a class="hm-stat" href="habits"><strong class="lo-num">@todayHabits.Count(h => HabitMath.IsDone(h, habitValues.GetValueOrDefault(h.Id)))/@todayHabits.Count</strong><span>Habits today</span></a>
+            }
         </div>
+
+        @if (ShowChecklist)
+        {
+            var step = checklist.First(s => !s.Done);
+            <div class="hm-start" role="region" aria-label="Get started">
+                <strong>Get started · @checklistDone of @checklist.Length</strong>
+                <div class="db-bar" role="progressbar" aria-valuemin="0" aria-valuemax="@checklist.Length" aria-valuenow="@checklistDone"><span style="width:@(checklistDone * 100 / checklist.Length)%"></span></div>
+                <div class="hm-start-actions">
+                    @if (step.Href != null) { <a class="lo-btn lo-btn-sm" href="@step.Href">@step.Title</a> }
+                    else { <button type="button" class="lo-btn lo-btn-sm" @onclick="() => Ui.Open(step.Kind!)">@step.Title</button> }
+                    <button type="button" class="lo-btn lo-btn-sm" @onclick="HideChecklist">Hide</button>
+                </div>
+            </div>
+        }
 
         @if (showShutdownPrompt || showWeeklyPrompt)
         {
@@ -118,241 +126,240 @@ else
                 @if (showShutdownPrompt)
                 {
                     <div class="pl-prompt">
-                        <div><strong>Time to close your day.</strong><div class="db-muted db-small">Review, move what is left, and set tomorrow's top 3. Takes 2 minutes.</div></div>
-                        <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("shutdown")'><Icon Name="moon" /> Evening shutdown</button>
+                        <div><strong>Time to close your day.</strong><div class="db-muted db-small">Review, move what is left, and set tomorrow's top 3.</div></div>
+                        <button type="button" class="lo-btn" @onclick='() => Ui.Open("shutdown")'><Icon Name="moon" /> Evening shutdown</button>
                     </div>
                 }
                 @if (showWeeklyPrompt)
                 {
                     <div class="pl-prompt">
                         <div><strong>Weekly review is due.</strong><div class="db-muted db-small">Look back at the week and choose next week's focus.</div></div>
-                        <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("weekly-review")'><Icon Name="sparkle" /> Start review</button>
+                        <button type="button" class="lo-btn" @onclick='() => Ui.Open("weekly-review")'><Icon Name="sparkle" /> Start review</button>
                     </div>
                 }
             </section>
         }
 
-        <section class="db-card" aria-labelledby="planCardTitle">
-            <div class="db-card-head">
-                <h2 id="planCardTitle" class="db-h2">Today's plan</h2>
-                <span class="db-muted db-small">@focusToday min focused</span>
-                <a class="db-link" href="plan">Open daily plan</a>
-            </div>
-            @if (!todayPlan.Any())
-            {
-                <div class="pl-prompt">
-                    <div>
-                        <strong>You have not planned today yet.</strong>
-                        <div class="db-muted db-small">Pick your 3 most important things. It takes one minute.</div>
+        <div class="hm-cols">
+            <div class="hm-col">
+                <section class="db-card p2" aria-labelledby="tlTitle">
+                    <div class="db-card-head">
+                        <h2 id="tlTitle" class="db-h2">Today's timeline</h2>
+                        <a class="db-link" href="plan">Daily plan</a>
                     </div>
-                    <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("plan-mit", 0, TodayKey)'><Icon Name="plus" /> Plan my day</button>
-                </div>
-            }
-            else
-            {
-                int nowMin = LifeOS.App.Services.PlanService.NowMinutes();
-                var nowItem = todayPlan.FirstOrDefault(p => !p.IsDone && p.StartMinutes != null && p.StartMinutes <= nowMin && (p.EndMinutes ?? p.StartMinutes + 30) > nowMin);
-                var nextItem = todayPlan.Where(p => !p.IsDone && p.StartMinutes != null && p.StartMinutes > nowMin).OrderBy(p => p.StartMinutes).FirstOrDefault();
-                if (nowItem != null || nextItem != null)
-                {
-                    <div class="pl-nownext">
-                        @if (nowItem != null) { <span class="db-badge high">Now</span> <strong>@nowItem.Title</strong> <span class="db-muted db-small">@LifeOS.App.Services.PlanService.RangeText(nowItem)</span> }
-                        @if (nextItem != null) { <span class="db-badge">Next</span> <span>@nextItem.Title</span> <span class="db-muted db-small">@LifeOS.App.Services.PlanService.TimeText(nextItem.StartMinutes!.Value)</span> }
-                    </div>
-                }
-                <div class="db-task-list">
-                    @foreach (var p in todayPlan.OrderByDescending(p => p.IsMit).ThenBy(p => p.IsDone).ThenBy(p => p.StartMinutes ?? 9999).Take(5))
+                    @if (timeline != null)
                     {
-                        <div class="db-task @(p.IsDone ? "is-done" : "")" @key="p.Id">
-                            <button type="button" class="db-check @(p.IsDone ? "done" : "")" disabled="@busy"
-                                    aria-label="@(p.IsDone ? "Mark as not done" : "Mark as done"): @p.Title" @onclick="() => TogglePlan(p.Id)">
-                                @if (p.IsDone) { <Icon Name="tick" /> }
-                            </button>
-                            <div class="db-task-body">
-                                <div class="db-task-title">@p.Title@(p.IsMit ? " ★" : "")</div>
-                                <div class="db-task-meta">@LifeOS.App.Services.PlanService.RangeText(p)</div>
-                            </div>
+                        <LifeOS.App.Components.Shared.DayTimelineView Line="timeline" TravelTasks="travelTasks" Busy="busy" OnToggle="ToggleLine" OnToggleTravel="ToggleTravel" />
+                    }
+                </section>
+
+                <section class="db-card p4" aria-labelledby="planCardTitle">
+                    <div class="db-card-head">
+                        <h2 id="planCardTitle" class="db-h2">Top 3 and plan</h2>
+                        <a class="db-link" href="plan">Open</a>
+                    </div>
+                    @if (!todayPlan.Any())
+                    {
+                        <div class="pl-prompt">
+                            <div><strong>Pick your 3 most important things.</strong><div class="db-muted db-small">It takes one minute.</div></div>
+                            <button type="button" class="lo-btn" @onclick='() => Ui.Open("plan-mit", 0, TodayKey)'><Icon Name="plus" /> Plan my day</button>
                         </div>
                     }
-                </div>
-            }
-        </section>
-
-        @if (ShowChecklist)
-        {
-            <section class="db-card cl-card" aria-labelledby="clTitle">
-                <div class="cl-head">
-                    <div>
-                        <h2 id="clTitle" class="db-h2">Get started with Life OS</h2>
-                        <div class="db-muted db-small">@checklistDone of @checklist.Length done — each step takes under a minute.</div>
-                    </div>
-                    <button type="button" class="lo-btn lo-btn-sm" @onclick="HideChecklist">Hide</button>
-                </div>
-                <div class="db-bar" role="progressbar" aria-valuemin="0" aria-valuemax="@checklist.Length" aria-valuenow="@checklistDone"><span style="width:@(checklistDone * 100 / checklist.Length)%"></span></div>
-                <div class="cl-list">
-                    @foreach (var step in checklist)
+                    else
                     {
-                        <div class="cl-item @(step.Done ? "is-done" : "")">
-                            <span class="cl-dot">@if (step.Done) { <Icon Name="tick" /> }</span>
-                            <div><strong>@step.Title</strong><small>@step.Hint</small></div>
-                            @if (!step.Done)
+                        <div class="db-task-list">
+                            @foreach (var p in todayPlan.OrderByDescending(p => p.IsMit).ThenBy(p => p.IsDone).ThenBy(p => p.StartMinutes ?? 9999).Take(5))
                             {
-                                if (step.Href != null) { <a class="lo-btn lo-btn-sm" href="@step.Href">Open</a> }
-                                else { <button type="button" class="lo-btn lo-btn-sm" @onclick="() => Ui.Open(step.Kind!)">Start</button> }
+                                <div class="db-task @(p.IsDone ? "is-done" : "")" @key="p.Id">
+                                    <button type="button" class="db-check @(p.IsDone ? "done" : "")" disabled="@busy"
+                                            aria-label="@(p.IsDone ? "Mark as not done" : "Mark as done"): @p.Title" @onclick="() => TogglePlan(p.Id)">
+                                        @if (p.IsDone) { <Icon Name="tick" /> }
+                                    </button>
+                                    <div class="db-task-body">
+                                        <div class="db-task-title">@p.Title@(p.IsMit ? " ★" : "")</div>
+                                        <div class="db-task-meta">@LifeOS.App.Services.PlanService.RangeText(p)</div>
+                                    </div>
+                                </div>
                             }
                         </div>
                     }
-                </div>
-            </section>
-        }
+                </section>
 
-        <div class="db-grid-2">
-            <section class="db-card" aria-labelledby="tasksTitle">
-                <div class="db-card-head">
-                    <h2 id="tasksTitle" class="db-h2">Today's tasks <span class="db-muted lo-num">@vm.TasksDoneToday / @vm.TasksDueToday</span></h2>
-                    <a class="db-link" href="tasks">All tasks</a>
-                </div>
-                <div class="db-filters" role="group" aria-label="Filter tasks">
-                    @foreach (var f in new[] { ("all", "All"), ("today", "Today"), ("repeated", "Repeated"), ("overdue", "Overdue"), ("done", "Done") })
-                    {
-                        <button type="button" class="db-chip" aria-pressed="@(filter == f.Item1 ? "true" : "false")" @onclick="() => filter = f.Item1">@f.Item2</button>
-                    }
-                </div>
-                <div class="db-task-list">
-                    @if (!vm.Tasks.Any()) { <p class="db-empty">Nothing due today. Add one meaningful task below.</p> }
-                    else if (!ShownTasks.Any()) { <p class="db-empty">No tasks in this view.</p> }
-                    @foreach (var task in ShownTasks)
-                    {
-                        <div class="db-task @(task.IsCompleted ? "is-done" : "") @(task.IsOverdue ? "is-overdue" : "")">
-                            <button type="button" class="db-check @(task.IsCompleted ? "done" : "")" disabled="@busy"
-                                    aria-label="@(task.IsCompleted ? "Mark as not done" : "Mark as done"): @task.Title" @onclick="() => ToggleTask(task.Id, task.Title)">
-                                @if (task.IsCompleted) { <Icon Name="tick" /> }
-                            </button>
-                            <div class="db-task-body">
-                                <div class="db-task-title">@task.Title</div>
-                                <div class="db-task-meta">@task.Meta</div>
-                            </div>
-                            @if (task.IsRepeated) { <span class="db-badge repeat-@task.Repeat.ToLowerInvariant()">@task.Repeat</span> }
-                            else if (task.Priority == "A") { <span class="db-badge high">High</span> }
-                            else if (task.Priority == "C") { <span class="db-badge">Low</span> }
-                        </div>
-                    }
-                </div>
-                <form class="db-task-add" @onsubmit="AddTask" @onsubmit:preventDefault>
-                    <label for="quickTask" class="lo-visually-hidden">New task for today</label>
-                    <input id="quickTask" maxlength="200" placeholder="Add a task for today" @bind="newTask" />
-                    <button type="submit" class="lo-btn lo-btn-primary" disabled="@busy">Add</button>
-                </form>
-            </section>
-
-            <section class="db-card" aria-labelledby="prayTitle">
-                <div class="db-card-head">
-                    <h2 id="prayTitle" class="db-h2">Spiritual today</h2>
-                    <a class="db-link" href="spiritual">Open</a>
-                </div>
-                <div class="db-prayers">
-                    @for (int i = 0; i < 5; i++)
-                    {
-                        int idx = i;
-                        var done = vm.PrayerFlags[i];
-                        <div class="db-prayer @(done ? "done" : "")"><span>@SpiritualEntry.PrayerNames[idx]</span><span>@(done ? "Done" : "Pending")</span></div>
-                    }
-                </div>
-                <div class="db-muted db-small lo-num">@vm.PrayersDone of @vm.PrayersTotal prayers · @vm.PrayerStreak-day streak</div>
-                <div class="db-attention">
-                    <h3 class="db-h3">Needs attention</h3>
-                    @if (!vm.Alerts.Any()) { <div class="db-clear"><Icon Name="check" /> All clear</div> }
-                    @foreach (var alert in vm.Alerts)
-                    {
-                        <a class="db-alert" href="@AppHref(alert.Url)"><Icon Name="alert" /> @alert.Text</a>
-                    }
-                </div>
-            </section>
-        </div>
-
-        <section class="db-section" aria-labelledby="levelsTitle">
-            <div class="db-section-head">
-                <h2 id="levelsTitle" class="db-h2-lg">Productivity by area</h2>
-                <span class="db-muted db-small">This week · since Monday</span>
-            </div>
-            <div class="db-grid-levels">
-                @foreach (var level in vm.Levels)
-                {
-                    <a class="db-level" href="@AppHref(level.Url)">
-                        <div class="db-level-top">
-                            <span class="db-level-icon"><Icon Name="@level.Icon" /></span>
-                            <span class="db-level-name">@level.Name</span>
-                        </div>
-                        <span class="db-level-pct lo-num">@(level.Percent.HasValue ? level.Percent + "%" : "–")</span>
-                        <div class="db-bar" role="presentation"><span class="@(level.Percent < 40 ? "low" : "")" style="width:@(level.Percent ?? 0)%"></span></div>
-                        <div class="db-muted db-tiny lo-num">@level.Detail</div>
-                    </a>
-                }
-            </div>
-        </section>
-
-        <div class="db-grid-2">
-            <section class="db-card" aria-labelledby="projTitle">
-                <div class="db-card-head">
-                    <h2 id="projTitle" class="db-h2">Projects in focus</h2>
-                    <a class="db-link" href="projects">All projects</a>
-                </div>
-                @if (!vm.FocusProjects.Any()) { <p class="db-empty">Your active projects will appear here.</p> }
-                @foreach (var project in vm.FocusProjects)
-                {
-                    var pct = Math.Clamp(project.ProgressPercent, 0, 100);
-                    <a class="db-project" href="projects/@project.Id">
-                        <div class="db-project-top">
-                            <span class="db-pri @project.Priority.ToLowerInvariant()" aria-label="Priority @project.Priority">@project.Priority</span>
-                            <span class="db-project-name">@project.Title</span>
-                            <span class="lo-num" style="font-weight:700;">@pct%</span>
-                        </div>
-                        <div class="db-muted db-tiny">Next: @(project.NextTask ?? "set your next step") · @(project.Deadline.HasValue ? "due " + project.Deadline.Value.ToString("dd MMM") : "no deadline")</div>
-                        <div class="db-bar thin" role="presentation"><span style="width:@pct%"></span></div>
-                    </a>
-                }
-            </section>
-
-            <section class="db-card" aria-labelledby="chartTitle">
-                <div class="db-card-head">
-                    <h2 id="chartTitle" class="db-h2">Last 7 days</h2>
-                    <span class="db-muted db-small lo-num">@(Scored.Any() ? $"Average {Math.Round(Scored.Average(d => d.Score!.Value))}%" : "No data yet")</span>
-                </div>
-                <div class="db-chart" role="img" aria-label="Daily productivity, last 7 days: @string.Join(", ", vm.Week.Select(d => $"{d.Date:ddd} {(d.Score.HasValue ? d.Score + " percent" : "no data")}"))">
-                    @foreach (var d in vm.Week)
-                    {
-                        bool isToday = d.Date == vm.Today;
-                        <div class="db-chart-col">
-                            <span class="db-chart-val lo-num">@(d.Score.HasValue ? d.Score.ToString() : "–")</span>
-                            <div class="db-chart-bar @(isToday ? "today" : "") @(d.Score.HasValue ? "" : "empty")" style="height:@((d.Score ?? 0) * 1.4 + 4)px"></div>
-                            <span class="db-chart-day">@(isToday ? "Today" : d.Date.ToString("ddd"))</span>
-                        </div>
-                    }
-                </div>
-            </section>
-        </div>
-
-        <div class="db-grid-2">
-            <section class="db-card" aria-labelledby="libTitle">
-                <h2 id="libTitle" class="db-h2">Library</h2>
-                <div class="db-tiles db-tiles-1">
-                    <a class="db-tile" href="links"><span class="db-muted db-tiny">Links</span><strong class="lo-num">@vm.LinkCount</strong><span class="db-muted db-tiny">@vm.LinksPinned pinned</span></a>
-                </div>
-            </section>
-            <section class="db-card" aria-labelledby="actTitle">
-                <div class="db-card-head">
-                    <h2 id="actTitle" class="db-h2">Recent activity</h2>
-                    <a class="db-link" href="analytics">Analytics</a>
-                </div>
-                @if (!vm.RecentActivity.Any()) { <p class="db-empty">Your activity will appear here as you complete tasks and log time.</p> }
-                @foreach (var log in vm.RecentActivity)
-                {
-                    <div class="db-activity">
-                        <span>@log.Detail</span>
-                        <span class="db-muted lo-num">@(log.DateTime.Date == vm.Today ? log.DateTime.ToString("HH:mm") : log.DateTime.Date == vm.Today.AddDays(-1) ? "Yesterday" : log.DateTime.ToString("dd MMM"))</span>
+                <section class="db-card p8" aria-labelledby="levelsTitle">
+                    <div class="db-card-head">
+                        <h2 id="levelsTitle" class="db-h2">Productivity by area</h2>
+                        <span class="db-muted db-small">Since Monday</span>
                     </div>
+                    <div class="db-grid-levels">
+                        @foreach (var level in vm.Levels)
+                        {
+                            <a class="db-level area-@level.Name.ToLowerInvariant()" href="@AppHref(level.Url)">
+                                <div class="db-level-top">
+                                    <span class="db-level-icon"><Icon Name="@level.Icon" /></span>
+                                    <span class="db-level-name">@level.Name</span>
+                                </div>
+                                <span class="db-level-pct lo-num">@(level.Percent.HasValue ? level.Percent + "%" : "–")</span>
+                                <div class="db-bar" role="presentation"><span class="@(level.Percent < 40 ? "low" : "")" style="width:@(level.Percent ?? 0)%"></span></div>
+                                <div class="db-muted db-tiny lo-num">@level.Detail</div>
+                            </a>
+                        }
+                    </div>
+                </section>
+
+                <section class="db-card p9" aria-labelledby="actTitle">
+                    <div class="db-card-head">
+                        <h2 id="actTitle" class="db-h2">Recent activity</h2>
+                        <a class="db-link" href="links">Links: @vm.LinkCount</a>
+                    </div>
+                    @if (!vm.RecentActivity.Any()) { <p class="db-empty">Your activity will appear here as you complete tasks and log time.</p> }
+                    @foreach (var log in vm.RecentActivity)
+                    {
+                        <div class="db-activity">
+                            <span>@log.Detail</span>
+                            <span class="db-muted lo-num">@(log.DateTime.Date == vm.Today ? log.DateTime.ToString("HH:mm") : log.DateTime.Date == vm.Today.AddDays(-1) ? "Yesterday" : log.DateTime.ToString("dd MMM"))</span>
+                        </div>
+                    }
+                </section>
+            </div>
+
+            <div class="hm-col">
+                <section class="db-card p1" aria-labelledby="tasksTitle">
+                    <div class="db-card-head">
+                        <h2 id="tasksTitle" class="db-h2">Today's tasks <span class="db-muted lo-num">@vm.TasksDoneToday / @vm.TasksDueToday</span></h2>
+                        <a class="db-link" href="tasks">All tasks</a>
+                    </div>
+                    <div class="db-filters" role="group" aria-label="Filter tasks">
+                        @foreach (var f in new[] { ("all", "All"), ("today", "Today"), ("repeated", "Repeated"), ("overdue", "Overdue"), ("done", "Done") })
+                        {
+                            <button type="button" class="db-chip" aria-pressed="@(filter == f.Item1 ? "true" : "false")" @onclick="() => filter = f.Item1">@f.Item2</button>
+                        }
+                    </div>
+                    <div class="db-task-list">
+                        @if (!vm.Tasks.Any()) { <p class="db-empty">Nothing due today. Add one meaningful task below.</p> }
+                        else if (!ShownTasks.Any()) { <p class="db-empty">No tasks in this view.</p> }
+                        @foreach (var task in ShownTasks)
+                        {
+                            <div class="db-task @(task.IsCompleted ? "is-done" : "") @(task.IsOverdue ? "is-overdue" : "")">
+                                <button type="button" class="db-check @(task.IsCompleted ? "done" : "")" disabled="@busy"
+                                        aria-label="@(task.IsCompleted ? "Mark as not done" : "Mark as done"): @task.Title" @onclick="() => ToggleTask(task.Id, task.Title)">
+                                    @if (task.IsCompleted) { <Icon Name="tick" /> }
+                                </button>
+                                <div class="db-task-body">
+                                    <div class="db-task-title">@task.Title</div>
+                                    <div class="db-task-meta">@task.Meta</div>
+                                </div>
+                                @if (task.IsRepeated) { <span class="db-badge repeat-@task.Repeat.ToLowerInvariant()">@task.Repeat</span> }
+                                else if (task.Priority == "A") { <span class="db-badge high">High</span> }
+                                else if (task.Priority == "C") { <span class="db-badge">Low</span> }
+                            </div>
+                        }
+                    </div>
+                    <form class="db-task-add" @onsubmit="AddTask" @onsubmit:preventDefault>
+                        <label for="quickTask" class="lo-visually-hidden">New task for today</label>
+                        <input id="quickTask" maxlength="200" placeholder="Add a task for today" @bind="newTask" />
+                        <button type="submit" class="lo-btn lo-btn-primary" disabled="@busy">Add</button>
+                    </form>
+                </section>
+
+                @if (vm.ShowPrayers)
+                {
+                    <section class="db-card p3" aria-labelledby="prayTitle">
+                        <div class="db-card-head">
+                            <h2 id="prayTitle" class="db-h2">Prayers <span class="db-muted lo-num">@vm.PrayersDone / @vm.PrayersTotal</span></h2>
+                            <a class="db-link" href="spiritual">Open</a>
+                        </div>
+                        <div class="db-prayers">
+                            @for (int i = 0; i < 5; i++)
+                            {
+                                int idx = i;
+                                var done = vm.PrayerFlags[i];
+                                <button type="button" class="db-prayer @(done ? "done" : "")" disabled="@(busy || done)" aria-pressed="@(done ? "true" : "false")" @onclick="() => MarkPrayer(idx)">
+                                    <span>@SpiritualEntry.PrayerNames[idx]</span><span>@(done ? "Done" : "Tap")</span>
+                                </button>
+                            }
+                        </div>
+                    </section>
                 }
-            </section>
+
+                <section class="db-card p5" aria-labelledby="habitCardTitle">
+                    <div class="db-card-head">
+                        <h2 id="habitCardTitle" class="db-h2">Habits today</h2>
+                        <a class="db-link" href="habits">Open</a>
+                    </div>
+                    @if (!todayHabits.Any())
+                    {
+                        <p class="db-empty">No habits for today. <a class="db-link" href="habits">Add some</a>.</p>
+                    }
+                    <div class="hb-mini">
+                        @foreach (var h in todayHabits)
+                        {
+                            int hv = habitValues.GetValueOrDefault(h.Id);
+                            bool hd = HabitMath.IsDone(h, hv);
+                            <button type="button" class="hb-mini-item @(hd ? "done" : "")" disabled="@busy" aria-pressed="@hd" @onclick="() => StepHabit(h)">
+                                <span class="hb-mini-dot">@if (hd) { <Icon Name="tick" /> }</span>
+                                <span class="hb-mini-name">@h.Name</span>
+                                @if (h.Kind == "Count") { <span class="hb-mini-val lo-num">@hv/@h.Target</span> }
+                            </button>
+                        }
+                    </div>
+                </section>
+
+                <section class="db-card p6" aria-labelledby="chartTitle">
+                    <div class="db-card-head">
+                        <h2 id="chartTitle" class="db-h2">Last 7 days</h2>
+                        @if (vm.ScoreChange is int change) { <span class="db-pill @(change < 0 ? "down" : "")">@(change >= 0 ? "+" : "")@change% vs yesterday</span> }
+                    </div>
+                    <div class="db-chart" role="img" aria-label="Daily productivity, last 7 days: @string.Join(", ", vm.Week.Select(d => $"{d.Date:ddd} {(d.Score.HasValue ? d.Score + " percent" : "no data")}"))">
+                        @foreach (var d in vm.Week)
+                        {
+                            bool isToday = d.Date == vm.Today;
+                            <div class="db-chart-col">
+                                <span class="db-chart-val lo-num">@(d.Score.HasValue ? d.Score.ToString() : "–")</span>
+                                <div class="db-chart-bar @(isToday ? "today" : "") @(d.Score.HasValue ? "" : "empty")" style="height:@((d.Score ?? 0) * 1.1 + 4)px"></div>
+                                <span class="db-chart-day">@(isToday ? "Today" : d.Date.ToString("ddd"))</span>
+                            </div>
+                        }
+                    </div>
+                    <div class="db-parts">
+                        @foreach (var part in vm.ScoreParts)
+                        {
+                            <div class="db-part"><span class="db-muted">@part.Name</span><strong class="lo-num">@part.Value</strong></div>
+                        }
+                    </div>
+                    <p class="db-muted db-small" style="margin:0;">@Motivation</p>
+                </section>
+
+                <section class="db-card p7" aria-labelledby="projTitle">
+                    <div class="db-card-head">
+                        <h2 id="projTitle" class="db-h2">Projects in focus</h2>
+                        <a class="db-link" href="projects">All projects</a>
+                    </div>
+                    @if (!vm.FocusProjects.Any()) { <p class="db-empty">Your active projects will appear here.</p> }
+                    @foreach (var project in vm.FocusProjects)
+                    {
+                        var pct = Math.Clamp(project.ProgressPercent, 0, 100);
+                        <a class="db-project" href="projects/@project.Id">
+                            <div class="db-project-top">
+                                <span class="db-pri @project.Priority.ToLowerInvariant()" aria-label="Priority @project.Priority">@project.Priority</span>
+                                <span class="db-project-name">@project.Title</span>
+                                <span class="lo-num" style="font-weight:700;">@pct%</span>
+                            </div>
+                            <div class="db-muted db-tiny">Next: @(project.NextTask ?? "set your next step") · @(project.Deadline.HasValue ? "due " + project.Deadline.Value.ToString("dd MMM") : "no deadline")</div>
+                            <div class="db-bar thin" role="presentation"><span style="width:@pct%"></span></div>
+                        </a>
+                    }
+                    @if (vm.Alerts.Any())
+                    {
+                        <div class="db-attention">
+                            <h3 class="db-h3">Needs attention</h3>
+                            @foreach (var alert in vm.Alerts)
+                            {
+                                <a class="db-alert" href="@AppHref(alert.Url)"><Icon Name="alert" /> @alert.Text</a>
+                            }
+                        </div>
+                    }
+                </section>
+            </div>
         </div>
     </div>
 }
@@ -362,8 +369,54 @@ else
     private record Step(string Title, string Hint, bool Done, string? Kind, string? Href);
 
     private DashboardViewModel? vm;
+    private string userName = "";
+    private DayTimeline? timeline;
     private List<PlanItem> todayPlan = new();
+    private List<TravelTask> travelTasks = new();
+    /// <summary>Keeps "now" and "next" right while the page stays open.</summary>
+    private System.Threading.Timer? ticker;
+
+    private static string KindIcon(string kind) => kind switch { "Class" => "university", "Travel" => "travel", "Plan" => "calendar", _ => "tasks" };
+
+    private Task ToggleLine(TimelineItem item) => ToggleAny(item.Kind, item.Id);
+    private Task ToggleTravel(TravelTask task) => ToggleAny(task.Kind, task.Id);
+
+    private async Task ToggleAny(string kind, int id)
+    {
+        busy = true;
+        try
+        {
+            using var scope = ScopedServices.CreateScope();
+            var state = await LifeOS.App.Services.TaskActions.ToggleAsync(scope.ServiceProvider, kind, id, DateTime.Today);
+            if (state == true) Ui.Toast("Done. Nice work!");
+            Ui.NotifyDataChanged();
+        }
+        finally { busy = false; }
+    }
     private int focusToday;
+    private List<Habit> todayHabits = new();
+    private Dictionary<int, int> habitValues = new();
+
+    /// <summary>One tap on a habit: done/not done, or +1 for a counting habit (back to 0 after the target).</summary>
+    private async Task StepHabit(Habit h)
+    {
+        busy = true;
+        try
+        {
+            using var scope = ScopedServices.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var day = DateTime.Today;
+            int current = habitValues.GetValueOrDefault(h.Id);
+            int next = h.Kind == "Count" ? (current >= h.Target ? 0 : current + 1) : (current > 0 ? 0 : 1);
+            var log = await db.HabitLogs.FirstOrDefaultAsync(l => l.HabitId == h.Id && l.Date == day);
+            if (next == 0) { if (log != null) db.HabitLogs.Remove(log); }
+            else if (log == null) db.HabitLogs.Add(new HabitLog { HabitId = h.Id, Date = day, Value = next });
+            else log.Value = next;
+            await db.SaveChangesAsync();
+            Ui.NotifyDataChanged();
+        }
+        finally { busy = false; }
+    }
     private LifeOS.App.Services.PointsResult? points;
     private bool showShutdownPrompt, showWeeklyPrompt;
     private static int TodayKey => DateTime.Today.Year * 10000 + DateTime.Today.Month * 100 + DateTime.Today.Day;
@@ -389,9 +442,6 @@ else
     // Rough prayer times (hour of day) used only to decide when to nudge you.
     private static readonly double[] PrayerHours = { 5, 12.5, 15.5, 18, 20 };
 
-    private const double RingCirc = 2 * Math.PI * 54;
-    private string RingDash => $"{((vm!.HasScore ? vm.Score : 0) / 100.0 * RingCirc).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} {RingCirc.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}";
-    private List<DayScore> Scored => vm!.Week.Where(d => d.Score.HasValue).ToList();
     private bool ShowChecklist => !checklistHidden && checklist.Length > 0 && checklistDone < checklist.Length;
 
     private IEnumerable<DashboardTask> ShownTasks => filter switch
@@ -425,7 +475,7 @@ else
         if (top != null && top.Priority == "A") return new("task", "Top priority today", top.Title, top.Meta, top.Id);
 
         double hour = DateTime.Now.TimeOfDay.TotalHours;
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; vm.ShowPrayers && i < 5; i++)
             if (!vm.PrayerFlags[i] && hour >= PrayerHours[i])
                 return new("prayer", "Prayer reminder", $"Log your {SpiritualEntry.PrayerNames[i]} prayer", "A quick tick keeps your streak alive.", 0, i);
 
@@ -437,6 +487,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         Ui.DataChanged += OnDataChanged;
+        ticker = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60));
         try { checklistHidden = await JS.InvokeAsync<string?>("lifeosUi.getFlag", "checklist") == "hidden"; }
         catch (JSException) { }
         await LoadAsync();
@@ -446,7 +497,7 @@ else
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) Ui.DataChanged -= OnDataChanged;
+        if (disposing) { Ui.DataChanged -= OnDataChanged; ticker?.Dispose(); }
         base.Dispose(disposing);
     }
 
@@ -471,9 +522,14 @@ else
 
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var planDay = DateTime.Today;
+        userName = await LifeOS.App.Services.UserProfile.GetNameAsync(db);
+        timeline = await TimelineService.BuildAsync(db, planDay);
+        travelTasks = await TimelineService.TravelTasksAsync(db, planDay);
         todayPlan = await db.PlanItems.AsNoTracking().Where(p => p.Date == planDay).ToListAsync();
         var planNext = planDay.AddDays(1);
         points = await LifeOS.App.Services.Points.ComputeAsync(db);
+        todayHabits = (await db.Habits.AsNoTracking().Where(h => !h.IsArchived).OrderBy(h => h.SortOrder).ToListAsync()).Where(h => HabitMath.IsActiveOn(h, planDay)).Take(8).ToList();
+        habitValues = await db.HabitLogs.AsNoTracking().Where(l => l.Date == planDay).ToDictionaryAsync(l => l.HabitId, l => l.Value);
         showShutdownPrompt = DateTime.Now.Hour >= 18 && !await db.DayReflections.AnyAsync(r => r.Date == planDay);
         showWeeklyPrompt = DateTime.Today.DayOfWeek == DayOfWeek.Sunday
             && !await db.ReviewEntries.AnyAsync(r => r.Period == "Weekly" && r.CreatedAt >= planDay.AddDays(-5));
@@ -488,19 +544,34 @@ else
             {
                 Id = LifeOS.App.Services.StudyTaskItems.ToMixedId(s.Id), Title = s.Title, IsCompleted = s.IsCompleted, IsOverdue = overdue,
                 Priority = "B", Repeat = "None",
-                Meta = $"Study: {s.StudySubject?.Name} · " + (overdue ? "Overdue · " : "Due today · ") + s.DueDate!.Value.ToString("dd MMM"),
+                Meta = $"Study: {s.StudySubject?.Name} · " + (overdue ? "Overdue · " : "Due today · ") + s.DueDate!.Value.ToString("dd MMM") + (s.StartMinutes == null ? "" : " · " + TimeText.Range(s.StartMinutes, s.EndMinutes)),
             });
             if (s.DueDate.Value.Date == todayDate) { vm.TasksDueToday++; if (s.IsCompleted) vm.TasksDoneToday++; }
         }
 
-        checklist = new[]
+        // Job tasks that are due (or overdue) join today's task list too.
+        foreach (var j in (await LifeOS.App.Services.JobTaskItems.LoadAllAsync(db)).Where(j => j.DueDate.HasValue && j.DueDate.Value.Date <= todayDate && (!j.IsCompleted || j.CompletedAt?.Date == todayDate)))
+        {
+            bool overdue = !j.IsCompleted && j.DueDate!.Value.Date < todayDate;
+            vm.Tasks.Add(new DashboardTask
+            {
+                Id = LifeOS.App.Services.MixedTasks.ForJobTask(j.Id), Title = j.Title, IsCompleted = j.IsCompleted, IsOverdue = overdue,
+                Priority = "B", Repeat = "None",
+                Meta = $"Job: {j.Job?.Name} · " + (overdue ? "Overdue · " : "Due today · ") + j.DueDate!.Value.ToString("dd MMM") + (j.StartMinutes == null ? "" : " · " + TimeText.Range(j.StartMinutes, j.EndMinutes)),
+            });
+            if (j.DueDate.Value.Date == todayDate) { vm.TasksDueToday++; if (j.IsCompleted) vm.TasksDoneToday++; }
+        }
+
+        var steps = new List<Step>
         {
             new Step("Add your first task", "One clear next step for today.", await db.PersonalTasks.AnyAsync(), "task", null),
             new Step("Set a goal", "Something to work toward.", await db.PersonalGoals.AnyAsync(), "goal", null),
             new Step("Start a project", "Break a bigger idea into tasks.", await db.Projects.AnyAsync(), "project", null),
             new Step("Log a study session", "Needs a study subject first.", await db.StudySessions.AnyAsync(), null, "studies"),
-            new Step("Track today's prayers", "Tick each prayer as you pray.", await db.SpiritualEntries.AnyAsync(), null, "spiritual"),
         };
+        if (vm.ShowPrayers)
+            steps.Add(new Step("Track today's prayers", "Tick each prayer as you pray.", await db.SpiritualEntries.AnyAsync(), null, "spiritual"));
+        checklist = steps.ToArray();
         checklistDone = checklist.Count(s => s.Done);
     }
 
@@ -528,7 +599,7 @@ else
             using var scope = ScopedServices.CreateScope();
             if (id < 0)
             {
-                var result = await LifeOS.App.Services.StudyTaskItems.ToggleAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), -id);
+                var result = await LifeOS.App.Services.MixedTasks.ToggleAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), id);
                 if (result != null) Ui.Toast(result.Value.Done ? $"Done: {title}" : $"Reopened: {title}");
                 await LoadAsync();
                 return;
@@ -597,3 +668,4 @@ else
         finally { busy = false; }
     }
 }
+

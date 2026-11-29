@@ -49,6 +49,7 @@ TestResults/
 *.lifeos-backup
 *.lifeos.json
 LifeOS Backups/
+Life Craft Backups/
 
 # ── Logs ──────────────────────────────────────────────────────
 *.log
@@ -69,3 +70,10 @@ appsettings.*.local.json
 
 # Android signing key (never upload)
 *.keystore
+
+# Cloudflare tool files of the install counter
+counter/node_modules/
+counter/.wrangler/
+
+# Store packaging output
+BundleArtifacts/

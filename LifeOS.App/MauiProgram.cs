@@ -16,11 +16,20 @@ public static class MauiProgram
 
 		builder.Services.AddMauiBlazorWebView();
 
+#if ANDROID
+		// Allow the camera inside the page (QR scanning for sync).
+		Microsoft.AspNetCore.Components.WebView.Maui.BlazorWebViewHandler.BlazorWebViewMapper.AppendToMapping("LifeOSCamera", (handler, view) =>
+		{
+			handler.PlatformView.Settings.MediaPlaybackRequiresUserGesture = false;
+			handler.PlatformView.SetWebChromeClient(new CameraChromeClient());
+		});
+#endif
+
 		// Local database: one SQLite file per Windows user, in the app's data folder.
 		var databasePath = Path.Combine(AppPaths.DataDirectory, SqliteDatabase.FileName);
 		builder.Services.AddDbContext<AppDbContext>(options => SqliteDatabase.Configure(options, databasePath));
 
-		// Shared Life OS logic (same code the website uses).
+		// Shared Life Craft logic (same code the website uses).
 		builder.Services.AddScoped<TaskService>();
 		builder.Services.AddScoped<ProductivityService>();
 		builder.Services.AddScoped<DashboardService>();
@@ -29,15 +38,26 @@ public static class MauiProgram
 		builder.Services.AddSingleton<FocusTimer>();
 		builder.Services.AddSingleton<AppUi>();
 
-		// Reminders (system notifications while the app is running).
+		// Reminders (system notifications).
 #if WINDOWS
 		builder.Services.AddSingleton<INotifier, WindowsNotifier>();
+		builder.Services.AddSingleton<IBackgroundReminders, WindowsBackgroundReminders>();
 #elif ANDROID
 		builder.Services.AddSingleton<INotifier, AndroidNotifier>();
+		builder.Services.AddSingleton<IBackgroundReminders, AndroidBackgroundReminders>();
+		builder.Services.AddSingleton<ITimerOngoing, AndroidTimerOngoing>();
 #else
 		builder.Services.AddSingleton<INotifier, NullNotifier>();
+		builder.Services.AddSingleton<IBackgroundReminders, NullBackgroundReminders>();
 #endif
+		builder.Services.AddSingleton<ReminderScheduler>();
 		builder.Services.AddSingleton<ReminderService>();
+
+		// One-time install count (only if the user allowed it).
+		builder.Services.AddSingleton<InstallCounter>();
+
+		// "Update available" for the Android app installed from GitHub.
+		builder.Services.AddSingleton<UpdateChecker>();
 
 		// Phone <-> PC sync over Wi-Fi.
 		builder.Services.AddSingleton<LifeOS.App.Services.Sync.SyncServer>();
@@ -55,6 +75,8 @@ public static class MauiProgram
 			SqliteDatabase.Migrate(scope.ServiceProvider.GetRequiredService<AppDbContext>());
 
 		app.Services.GetRequiredService<ReminderService>().Start();
+		app.Services.GetRequiredService<InstallCounter>().Start();
+		app.Services.GetRequiredService<UpdateChecker>().Start();
 		_ = app.Services.GetRequiredService<LifeOS.App.Services.Sync.SyncServer>().StartIfEnabledAsync();
 		app.Services.GetRequiredService<LifeOS.App.Services.Sync.SyncClient>().StartAuto();
 

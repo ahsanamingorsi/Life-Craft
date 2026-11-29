@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LifeOS.MVC.Data;
@@ -19,7 +19,7 @@ namespace LifeOS.MVC.Sync
     /// </summary>
     public static class SyncEngine
     {
-        // ── helpers ───────────────────────────────────────────────────────
+        // â”€â”€ helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         private static List<object> Rows(DbContext db, Type type)
         {
             var method = typeof(DbContext).GetMethods()
@@ -38,7 +38,7 @@ namespace LifeOS.MVC.Sync
         private static Type? PrincipalOf(Microsoft.EntityFrameworkCore.Metadata.IProperty p) =>
             p.GetContainingForeignKeys().FirstOrDefault()?.PrincipalEntityType.ClrType;
 
-        // ── give old rows an id ───────────────────────────────────────────
+        // â”€â”€ give old rows an id â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         /// <summary>Rows created before sync existed get an id and a time. Safe to run on every start.</summary>
         public static async Task EnsureStampsAsync(AppDbContext db)
         {
@@ -59,7 +59,36 @@ namespace LifeOS.MVC.Sync
             db.SuppressSyncStamps = false;
         }
 
-        // ── export ────────────────────────────────────────────────────────
+        // â”€â”€ "did anything change?" â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        /// <summary>
+        /// A short text that changes whenever any synced record is added, changed or deleted.
+        /// Two devices with the same fingerprint have nothing new for each other.
+        /// </summary>
+        public static async Task<string> FingerprintAsync(AppDbContext db)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var type in SyncCatalog.Ordered)
+            {
+                var method = typeof(SyncEngine).GetMethod(nameof(TableStatsAsync), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+                    .MakeGenericMethod(type);
+                var (count, max) = await (Task<(long, long)>)method.Invoke(null, new object[] { db })!;
+                sb.Append(count).Append(':').Append(max).Append(';');
+            }
+            long tombCount = await db.SyncTombstones.LongCountAsync();
+            long tombMax = tombCount == 0 ? 0 : await db.SyncTombstones.MaxAsync(t => t.DeletedTicks);
+            sb.Append(tombCount).Append(':').Append(tombMax);
+            return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(sb.ToString())))[..16];
+        }
+
+        private static async Task<(long, long)> TableStatsAsync<T>(DbContext db) where T : class
+        {
+            var q = db.Set<T>().AsNoTracking();
+            long count = await q.LongCountAsync();
+            long max = count == 0 ? 0 : await q.MaxAsync(e => EF.Property<long>(e, SyncCatalog.UpdatedProp));
+            return (count, max);
+        }
+
+        // â”€â”€ export â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         public static async Task<JsonObject> ExportAsync(AppDbContext db)
         {
             var ids = new Dictionary<(Type, int), Guid>();
@@ -114,7 +143,7 @@ namespace LifeOS.MVC.Sync
             return new JsonObject { ["v"] = 1, ["tables"] = tables, ["tombstones"] = tombs };
         }
 
-        // ── merge ─────────────────────────────────────────────────────────
+        // â”€â”€ merge â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         public static async Task<SyncStats> MergeAsync(AppDbContext db, JsonObject snapshot)
         {
             var stats = new SyncStats();

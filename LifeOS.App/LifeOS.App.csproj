@@ -4,7 +4,7 @@
         <!-- Windows PC app and Android phone app share the same Blazor UI. -->
         <TargetFrameworks>net10.0-windows10.0.19041.0;net10.0-android</TargetFrameworks>
         <!-- Use -p:WinOnly=true when publishing the Windows installer (a runtime id for Windows cannot restore the Android target). -->
-        <TargetFrameworks Condition="'$(WinOnly)' == 'true'">net10.0-windows10.0.19041.0</TargetFrameworks>
+        <TargetFrameworks Condition="'$(WinOnly)' == 'true' or '$(Store)' == 'true'">net10.0-windows10.0.19041.0</TargetFrameworks>
 
         <!-- Note for MacCatalyst:
             The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
@@ -15,6 +15,12 @@
 
         <OutputType>Exe</OutputType>
         <RootNamespace>LifeOS.App</RootNamespace>
+        <!-- The program is LifeCraft.exe / LifeCraft.dll; Task Manager and file properties show these names.
+             The project folder and code namespaces keep the old "LifeOS" name. -->
+        <AssemblyName>LifeCraft</AssemblyName>
+        <AssemblyTitle>Life Craft</AssemblyTitle>
+        <Product>Life Craft</Product>
+        <Company>Ahsan Amin Gorsi</Company>
         <UseMaui>true</UseMaui>
         <SingleProject>true</SingleProject>
         <ImplicitUsings>enable</ImplicitUsings>
@@ -31,18 +37,27 @@
         <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
         <!-- Display name -->
-        <ApplicationTitle>Life OS</ApplicationTitle>
+        <ApplicationTitle>Life Craft</ApplicationTitle>
 
         <!-- App Identifier -->
-        <ApplicationId>com.lifeos.app</ApplicationId>
+        <ApplicationId>com.lifecraft.app</ApplicationId>
 
         <!-- Versions -->
-        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-        <ApplicationVersion>1</ApplicationVersion>
+        <ApplicationDisplayVersion>2.0.0</ApplicationDisplayVersion>
+        <!-- The same number inside the program (About page, update check, install count). -->
+        <Version>$(ApplicationDisplayVersion)</Version>
+        <ApplicationVersion>20000</ApplicationVersion>
+        <!-- The Microsoft Store wants the last part of a Windows version to be 0. -->
+        <ApplicationVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">0</ApplicationVersion>
 
         <!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
         <!-- Unpackaged while developing; the MSIX package for the Microsoft Store comes in milestone 7. -->
         <WindowsPackageType>None</WindowsPackageType>
+        <!-- Microsoft Store package: tools\Build-StorePackage.ps1 passes -p:Store=true. The Store signs it. -->
+        <WindowsPackageType Condition="'$(Store)' == 'true'">MSIX</WindowsPackageType>
+        <SelfContained Condition="'$(Store)' == 'true'">true</SelfContained>
+        <GenerateAppxPackageOnBuild Condition="'$(Store)' == 'true'">true</GenerateAppxPackageOnBuild>
+        <AppxPackageSigningEnabled Condition="'$(Store)' == 'true'">false</AppxPackageSigningEnabled>
         <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
 
         <!-- EF Core + Blazor need reflection: trimming breaks them in Release. -->
@@ -59,11 +74,13 @@
 
     <ItemGroup>
         <!-- App Icon -->
-        <MauiIcon Include="Resources\AppIcon\appicon.png" />
+        <!-- The logo is a rounded square on a transparent background. Android crops icons to its own shape, so there it is
+             smaller and sits on the same dark green. -->
+        <MauiIcon Include="Resources\AppIcon\appicon.png" ForegroundFile="Resources\AppIcon\appiconfg.png" Color="#00000000" ForegroundScale="0.92" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'" />
+        <MauiIcon Include="Resources\AppIcon\appicon.png" ForegroundFile="Resources\AppIcon\appiconfg.png" Color="#02150C" ForegroundScale="0.70" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 
-        <!-- Splash Screen -->
-        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#2563EB" BaseSize="128,128" />
-
+        <!-- Splash Screen: the logo on the dark app colour -->
+        <MauiSplashScreen Include="Resources\Splash\splash.png" Color="#0A0F0C" BaseSize="256,256" />
         <!-- Images -->
         <MauiImage Include="Resources\Images\*" />
         <MauiImage Update="Resources\Images\dotnet_bot.svg" BaseSize="168,208" />

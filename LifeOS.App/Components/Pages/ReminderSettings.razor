@@ -3,6 +3,7 @@
 @using LifeOS.App.Services
 @inject LifeOS.App.Services.AppUi Ui
 @inject INotifier Notifier
+@inject ReminderScheduler Scheduler
 
 <section class="db-card" aria-labelledby="remTitle">
     <div class="db-card-head">
@@ -12,31 +13,51 @@
     @if (!loaded) { <p class="db-empty">Loading…</p> }
     else
     {
-        <p class="db-muted db-small" style="margin-top:0;">Life OS shows Windows notifications while it is running. A minimized window is fine; if you close the app, reminders stop. Prayer times are set by you (the app works fully offline).</p>
+        <p class="db-muted db-small" style="margin-top:0;">Class, travel and task reminders arrive even when Life Craft is closed (they are set for the next 14 days each time you open the app). @(prayers ? "Prayer times and the daily nudges" : "The daily nudges") only arrive while the app is running. Everything works offline.</p>
 
         <label class="lo-check-label"><input type="checkbox" checked="@On(ReminderKeys.Master)" @onchange="e => Set(ReminderKeys.Master, (bool)e.Value!)" /> <strong>Turn on reminders</strong></label>
 
         @if (On(ReminderKeys.Master))
         {
             <div class="rm-list">
-                <div class="rm-row">
-                    <label class="lo-check-label"><input type="checkbox" checked="@On(ReminderKeys.PrayerOn)" @onchange="e => Set(ReminderKeys.PrayerOn, (bool)e.Value!)" /> Prayer times <span class="db-muted db-small">(only if not ticked yet)</span></label>
-                </div>
-                @if (On(ReminderKeys.PrayerOn))
+                @if (prayers)
                 {
-                    <div class="rm-prayers">
-                        @for (int i = 0; i < 5; i++)
-                        {
-                            string name = ReminderKeys.Prayers[i]; string key = ReminderKeys.PrayerKey(name); string def = ReminderKeys.PrayerDefaults[i];
-                            <div class="lo-field">
-                                <label class="lo-label" for="@("pt-" + name)">@name</label>
-                                <input id="@("pt-" + name)" type="time" class="lo-input" value="@Get(key, def)" @onchange="e => SetText(key, e.Value?.ToString() ?? def)" />
-                            </div>
-                        }
+                    <div class="rm-row">
+                        <label class="lo-check-label"><input type="checkbox" checked="@On(ReminderKeys.PrayerOn)" @onchange="e => Set(ReminderKeys.PrayerOn, (bool)e.Value!)" /> Prayer times <span class="db-muted db-small">(only if not ticked yet)</span></label>
                     </div>
+                    @if (On(ReminderKeys.PrayerOn))
+                    {
+                        <div class="rm-prayers">
+                            @for (int i = 0; i < 5; i++)
+                            {
+                                string name = ReminderKeys.Prayers[i]; string key = ReminderKeys.PrayerKey(name); string def = ReminderKeys.PrayerDefaults[i];
+                                <div class="lo-field">
+                                    <label class="lo-label" for="@("pt-" + name)">@name</label>
+                                    <input id="@("pt-" + name)" type="time" class="lo-input" value="@Get(key, def)" @onchange="e => SetText(key, e.Value?.ToString() ?? def)" />
+                                </div>
+                            }
+                        </div>
+                    }
                 }
                 <div class="rm-row">
-                    <label class="lo-check-label"><input type="checkbox" checked="@On(ReminderKeys.BlockOn)" @onchange="e => Set(ReminderKeys.BlockOn, (bool)e.Value!)" /> Time blocks <span class="db-muted db-small">(5 minutes before a planned block)</span></label>
+                    <label class="lo-check-label"><input type="checkbox" checked="@On(ReminderKeys.ClassOn)" @onchange="e => Set(ReminderKeys.ClassOn, (bool)e.Value!)" /> University classes</label>
+                </div>
+                <div class="rm-row">
+                    <label class="lo-check-label"><input type="checkbox" checked="@On(ReminderKeys.TravelOn)" @onchange="e => Set(ReminderKeys.TravelOn, (bool)e.Value!)" /> Travel time</label>
+                </div>
+                <div class="rm-row">
+                    <label class="lo-check-label"><input type="checkbox" checked="@On(ReminderKeys.BlockOn)" @onchange="e => Set(ReminderKeys.BlockOn, (bool)e.Value!)" /> Tasks and plan blocks <span class="db-muted db-small">(those with a start time)</span></label>
+                </div>
+                <div class="rm-row">
+                    <label for="rem-lead" class="lo-label">Remind me before the start</label>
+                    <select id="rem-lead" class="lo-select lo-select-sm" value="@Get(ReminderKeys.Lead, ReminderKeys.DefaultLead.ToString())" @onchange="e => SetText(ReminderKeys.Lead, e.Value?.ToString() ?? ReminderKeys.DefaultLead.ToString())">
+                        <option value="0">At the start time</option>
+                        <option value="5">5 minutes before</option>
+                        <option value="10">10 minutes before</option>
+                        <option value="15">15 minutes before</option>
+                        <option value="30">30 minutes before</option>
+                        <option value="60">1 hour before</option>
+                    </select>
                 </div>
                 @foreach (var it in ReminderKeys.Items)
                 {
@@ -52,7 +73,7 @@
         @if (AutoStart.Supported)
         {
             <hr class="rm-sep" />
-            <label class="lo-check-label"><input type="checkbox" checked="@autostart" @onchange="e => SetAutostart((bool)e.Value!)" /> <strong>Start Life OS with Windows</strong> <span class="db-muted db-small">(opens minimized so reminders work after you sign in)</span></label>
+            <label class="lo-check-label"><input type="checkbox" checked="@autostart" @onchange="e => SetAutostart((bool)e.Value!)" /> <strong>Start Life Craft with Windows</strong> <span class="db-muted db-small">(opens minimized so reminders work after you sign in)</span></label>
         }
     }
 </section>
@@ -60,12 +81,27 @@
 @code {
     private Dictionary<string, string> settings = new();
     private bool loaded, autostart;
+    private bool prayers => Get(LifeOS.MVC.Services.Features.PrayersKey, "1") == "1";
 
     protected override async Task OnInitializedAsync()
     {
+        Ui.DataChanged += OnDataChanged;
+        await LoadAsync();
+    }
+
+    private void OnDataChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) Ui.DataChanged -= OnDataChanged;
+        base.Dispose(disposing);
+    }
+
+    private async Task LoadAsync()
+    {
         using var scope = ScopedServices.CreateScope();
         settings = await SettingsStore.AllAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
-        autostart = AutoStart.IsEnabled();
+        autostart = await AutoStart.IsEnabledAsync();
         loaded = true;
     }
 
@@ -79,18 +115,19 @@
         settings[key] = value;
         using var scope = ScopedServices.CreateScope();
         await SettingsStore.SetAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), key, value);
+        await Scheduler.RefreshAsync();
     }
 
     private void TestNotification()
     {
-        Notifier.Show("Life OS", "Notifications are working. You will see reminders like this.");
+        Notifier.Show("Life Craft", "Notifications are working. You will see reminders like this.");
         Ui.Toast("Test notification sent");
     }
 
-    private void SetAutostart(bool value)
+    private async Task SetAutostart(bool value)
     {
-        autostart = value;
-        AutoStart.Set(value);
-        Ui.Toast(value ? "Life OS will start with Windows" : "Start with Windows turned off");
+        autostart = await AutoStart.SetAsync(value);
+        Ui.Toast(autostart != value ? "Windows did not allow this. Check Task Manager, Startup apps."
+            : value ? "Life Craft will start with Windows" : "Start with Windows turned off");
     }
 }

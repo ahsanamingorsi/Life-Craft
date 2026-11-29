@@ -37,6 +37,8 @@
                 </div>
             </div>
 
+            <TimeFields Prefix="tf" @bind-Start="task.StartMinutes" @bind-End="task.EndMinutes" @bind-Travel="task.IsTravelTask" />
+
             @if (task.Repeat == "Weekly")
             {
                 <fieldset class="lo-field">
@@ -96,6 +98,8 @@
     [Parameter] public bool Open { get; set; }
     [Parameter] public int TaskId { get; set; }
     [Parameter] public int? DefaultGoalId { get; set; }
+    /// <summary>A new task starts as a travel task.</summary>
+    [Parameter] public bool DefaultTravel { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnSaved { get; set; }
 
@@ -122,7 +126,7 @@
         var existing = TaskId == 0 ? null : await db.PersonalTasks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == TaskId);
         if (existing == null)
         {
-            task = new PersonalTask { DueDate = DateTime.Today, GoalId = DefaultGoalId };
+            task = new PersonalTask { DueDate = DateTime.Today, GoalId = DefaultGoalId, IsTravelTask = DefaultTravel };
             dueDate = DateTime.Today;
             endDate = null;
             weekDays = new HashSet<int> { TaskService.DayBit(DateTime.Today.DayOfWeek) };
@@ -133,6 +137,7 @@
             Id = existing.Id, Title = existing.Title, Description = existing.Description, Priority = existing.Priority,
             Repeat = existing.Repeat, RepeatDays = existing.RepeatDays, RepeatDayOfMonth = existing.RepeatDayOfMonth,
             GoalId = existing.GoalId, CreatedAt = existing.CreatedAt,
+            StartMinutes = existing.StartMinutes, EndMinutes = existing.EndMinutes, IsTravelTask = existing.IsTravelTask,
         };
         dueDate = existing.DueDate;
         endDate = existing.RepeatEndDate;
@@ -183,6 +188,9 @@
                 break;
         }
 
+        error = TimeText.Validate(task.StartMinutes, task.EndMinutes, task.DueDate);
+        if (error != null) return;
+
         busy = true;
         try
         {
@@ -210,6 +218,7 @@
                 row.Title = task.Title; row.Description = task.Description; row.DueDate = task.DueDate;
                 row.Priority = task.Priority; row.Repeat = task.Repeat; row.RepeatDays = task.RepeatDays;
                 row.RepeatDayOfMonth = task.RepeatDayOfMonth; row.RepeatEndDate = task.RepeatEndDate; row.GoalId = task.GoalId;
+                row.StartMinutes = task.StartMinutes; row.EndMinutes = task.EndMinutes; row.IsTravelTask = task.IsTravelTask;
                 if (wasRepeated && !row.IsRepeated)
                     db.TaskCompletions.RemoveRange(db.TaskCompletions.Where(c => c.PersonalTaskId == row.Id));
                 if (!wasRepeated && row.IsRepeated) { row.IsCompleted = false; row.CompletedAt = null; }

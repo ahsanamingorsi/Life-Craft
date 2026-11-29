@@ -1,14 +1,15 @@
 <div align="center">
 
-# Life OS
+<img src="docs/logo.png" alt="Life Craft logo" width="128">
 
-**A personal planner for Windows — tasks, projects, studies, skills, goals and daily prayers, all in one private place.**
+# Life Craft
 
-[![Download](https://img.shields.io/github/v/release/ahsanamingorsi/Life-OS?label=Download&style=for-the-badge&color=2563EB)](https://github.com/ahsanamingorsi/Life-OS/releases/latest/download/LifeOS-Setup.exe)
-[![Latest release](https://img.shields.io/github/v/release/ahsanamingorsi/Life-OS?style=for-the-badge&color=1D4ED8)](https://github.com/ahsanamingorsi/Life-OS/releases/latest)
+**A free, offline planner for students and working people: university timetable, travel, tasks, projects, studies, goals and habits on one timeline.**
+
+[![Android APK](https://img.shields.io/github/v/release/ahsanamingorsi/Life-Craft?label=Android%20APK&style=for-the-badge&color=2563EB)](https://github.com/ahsanamingorsi/Life-Craft/releases/latest/download/LifeCraft-Android.apk)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2563EB?style=for-the-badge)](LICENSE)
 
-No account. No login. No cloud. Everything stays on your own PC.
+No account. No login. No cloud. Your data stays on your own device.
 
 </div>
 
@@ -16,79 +17,85 @@ No account. No login. No cloud. Everything stays on your own PC.
 
 ## Screenshots
 
-![Life OS dashboard in dark glass](docs/screenshot.png)
+![Life Craft dashboard](docs/screenshot.png)
 
-| Light glass | Popup forms |
+| Day timeline | University timetable |
 | --- | --- |
-| ![Light theme](docs/screenshot-light.png) | ![New task popup](docs/screenshot-popup.png) |
+| ![Classes, travel and tasks on one timeline](docs/timeline.png) | ![Weekly classes](docs/university.png) |
+
+![Light theme](docs/screenshot-light.png)
 
 ## Features
 
-- **A calm, premium look** — dark and light "liquid glass" themes, a floating sidebar you can collapse, and every form opens in a focused popup.
-- **Quick add** — one button (or press `N`) to add a task, goal, project, study session, skill practice or note from anywhere. Press `/` to search.
-- **Dashboard** — a "Today's focus" card that tells you what to do next, your productivity score, streaks, today's tasks, prayers, a 7-day chart, projects in focus, and a first-time checklist.
-- **My day** — pick any day and see its tasks and repeated tasks.
-- **Tasks** — one-time tasks and repeated tasks (daily, weekly on chosen days, monthly), with an optional end date, streaks and history.
-- **Goals** — link tasks to a goal; progress is calculated from those tasks (or set by hand when no task is linked).
-- **Projects** — a simple board (To do, In progress, Done), time logging and automatic progress.
-- **Studies** — subjects with target hours, weekly targets, study sessions, notes and subject tasks.
-- **Skills** — skills you are learning, hours per week, progress and a current skill.
-- **Spiritual** — each of the five daily prayers, gratitude and reflection notes, a 30-day calendar and a streak.
-- **Review, Links, Analytics and Search.**
-- **Backup** — export all your data to a file and restore it on another PC. Restoring first saves a safety copy of your current data.
-- A focus timer, and a "Glass effects" switch in Settings if you want a lighter look on an older PC.
-
-### How the productivity score works
-
-The daily score is the equal average of the areas that had something to measure that day: Tasks, Projects, Studies, Skills and Spiritual. Goals and Review are shown as weekly cards and are not part of the daily score.
+- **Day timeline:** classes, travel, timed tasks and plan blocks in order, with free time and a warning when two things clash.
+- **University:** semesters, weekly classes with room and teacher, cancelled classes and holidays, linked to your study subjects.
+- **Travel:** your daily trips, and a separate list of tasks to do on the way.
+- **Reminders:** for classes, travel and tasks, even when the app is closed.
+- **Tasks:** one-time and repeated tasks with optional start and end times.
+- **Projects, studies, skills and jobs:** boards, hours, targets and progress.
+- **Habits, goals and reviews**, a focus timer, points and insights.
+- **Daily prayers** (optional): can be switched off in Settings.
+- **Phone and PC sync** over your own Wi-Fi, encrypted. No server.
+- **Your look:** light or dark theme (or the same as your device), and any app colour you like.
+- A clean layout: a labelled sidebar on PC, a bottom bar on the phone, and a home screen that shows what comes next.
 
 ## Install
 
-1. Click **Download** above, or open [**Releases**](https://github.com/ahsanamingorsi/Life-OS/releases/latest) and get `LifeOS-Setup.exe`.
-2. Run it. Because the installer is not signed with a paid certificate, Windows may show **"Windows protected your PC"**. Click **More info → Run anyway**.
-3. Open **Life OS** from the Start menu or the desktop icon.
+### Windows (10 version 2004 or newer)
 
-Requirements: Windows 10 (version 2004 / build 19041) or newer, 64-bit. Nothing else needs to be installed — the app includes everything it needs.
+Life Craft for Windows is published through the **Microsoft Store**. Updates arrive automatically.
+<!-- Add the Store link here after the app is approved. -->
 
-### Your data
+Uninstalling the Store app deletes its data. Use **Settings → Export** first; backups are saved in your Documents folder and stay.
 
-- Your data is stored only on your PC, in your Windows user's `AppData\Local` folder.
-- Uninstalling Life OS does **not** delete your data.
-- To move your data to another PC, use **Settings → Export**, copy the file, then **Settings → Import** on the other PC.
+### Android (7.0 or newer)
+
+1. On the phone, download [**LifeCraft-Android.apk**](https://github.com/ahsanamingorsi/Life-Craft/releases/latest/download/LifeCraft-Android.apk).
+2. Open the file. If Android asks, allow your browser to install apps, then tap **Install**.
+3. When a newer version exists, the app shows an **Update available** button.
+
+Google is introducing developer verification for Android apps. In places where it applies, installing an app from outside Google Play may need extra confirmation steps.
+
+### Moving from Life OS 1.x
+
+Life Craft is the new name of Life OS. It installs as a **new app** next to the old one and starts empty, so move your data first:
+
+1. **Windows:** in Life OS use **Settings → Export**. Close Life OS, install Life Craft, open **Settings** and restore that backup.
+2. **Android:** sync the old phone app with your PC before step 1. Then install Life Craft on the phone and pair it with Life Craft on the PC.
+3. When your data is there on both devices, uninstall Life OS.
+
+## Privacy
+
+Your name, tasks, classes and everything else stay on your device. See the [privacy policy](https://ahsanamingorsi.github.io/Life-Craft/privacy.html).
 
 ## Build from source
 
-Requirements:
-
-- Windows 10/11
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (or newer) with the **.NET MAUI** workload (`dotnet workload install maui-windows`)
-- Optional: [Inno Setup](https://jrsoftware.org/isinfo.php) to build the installer
+Requirements: Windows 10/11, [.NET 10 SDK](https://dotnet.microsoft.com/download) (or newer) with the **.NET MAUI** workload. Android builds also need a JDK and the Android SDK.
 
 ```powershell
-git clone https://github.com/ahsanamingorsi/Life-OS.git
-cd Life-OS
+git clone https://github.com/ahsanamingorsi/Life-Craft.git
+cd Life-Craft
 dotnet build LifeOS.App/LifeOS.App.csproj -f net10.0-windows10.0.19041.0
 ```
 
-Run the app from Visual Studio (set **LifeOS.App** as the startup project and choose **Windows Machine**), or start the built `LifeOS.App.exe`.
+Or open `Life OS.slnx` in Visual Studio, set **LifeOS.App** as the startup project and choose **Windows Machine**.
 
-### Build the installer
-
-```powershell
-dotnet publish LifeOS.App/LifeOS.App.csproj -f net10.0-windows10.0.19041.0 -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true -o publish/app
-ISCC.exe installer/LifeOS.iss
-```
-
-The installer is written to `publish/installer/LifeOS-Setup.exe`.
+| Script | What it does |
+| --- | --- |
+| `tools\Build-StorePackage.ps1` | Builds the Microsoft Store package |
+| `tools\New-AndroidKey.ps1` | Creates your own Android signing key (once) |
+| `tools\Build-Android.ps1` | Builds a signed APK |
 
 ## Project structure
 
 | Folder | What it contains |
 | --- | --- |
-| `LifeOS.Core` | Data models, the database context and the shared logic (tasks, goals, scores, dashboard). |
-| `LifeOS.Data.Sqlite` | The local SQLite database setup and its migrations. |
-| `LifeOS.App` | The Windows app (.NET MAUI Blazor Hybrid): pages, layout and styles. |
-| `installer` | The Inno Setup script for `LifeOS-Setup.exe`. |
+| `LifeOS.App` | The Windows and Android app (.NET MAUI Blazor Hybrid) |
+| `LifeOS.Core` | Data models, database context, shared logic and sync |
+| `LifeOS.Data.Sqlite` | The local SQLite database and its migrations |
+| `LifeOS.MVC` | The earlier website version |
+| `docs` | Screenshots and the privacy policy |
+| `store` | Microsoft Store listing text and release steps |
 
 Database changes: add a migration with
 
@@ -98,7 +105,7 @@ dotnet tool restore
 dotnet tool run dotnet-ef migrations add <Name> --output-dir Migrations
 ```
 
-The app applies new migrations automatically when it starts.
+The app applies new migrations when it starts.
 
 ## Developer
 

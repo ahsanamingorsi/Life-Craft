@@ -17,14 +17,48 @@
     @if (message != null) { <div class="lo-flash" role="status">@message</div> }
     @if (error != null) { <div class="lo-flash lo-flash-error" role="alert">@error</div> }
 
+    <section class="db-card">
+        <h2 class="db-h2">Your name</h2>
+        <div class="lo-field">
+            <label for="set-name" class="lo-label">Used in the greeting on this device</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input id="set-name" class="lo-input" style="flex:1;min-width:200px;" maxlength="@LifeOS.App.Services.UserProfile.MaxLength" @bind="userName" @bind:event="oninput" />
+                <button type="button" class="lo-btn lo-btn-primary" disabled="@(string.IsNullOrWhiteSpace(userName))" @onclick="SaveName">Save name</button>
+            </div>
+        </div>
+    </section>
+
     <div class="db-grid-2">
         <section class="db-card">
             <h2 class="db-h2">Appearance</h2>
-            <p class="db-muted db-small" style="margin:0;">Life OS uses frosted-glass effects. Turn them off if the app feels slow on this PC. Light and dark themes are switched from the top bar.</p>
-            <div class="db-small" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;"><span><kbd class="kbd" style="margin:0;">N</kbd> new task</span><span><kbd class="kbd" style="margin:0;">/</kbd> search</span><span><kbd class="kbd" style="margin:0;">Esc</kbd> close a popup</span><span><kbd class="kbd" style="margin:0;">Enter</kbd> save</span></div>
-            <div class="lo-form-actions" style="justify-content:flex-start;">
-                <button type="button" class="lo-btn @(reduced ? "lo-btn-primary" : "")" aria-pressed="@(reduced ? "true" : "false")" @onclick="ToggleEffects">@(reduced ? "Glass effects: off" : "Glass effects: on")</button>
+            <p class="db-muted db-small" style="margin:0;">Choose how Life Craft looks on this device.</p>
+            <div class="lo-field">
+                <label for="set-theme" class="lo-label">Theme</label>
+                <select id="set-theme" class="lo-select" value="@theme" @onchange="e => SetTheme(e.Value?.ToString())">
+                    <option value="system">Same as this device</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                </select>
             </div>
+            <fieldset class="lo-field">
+                <legend class="lo-label">App colour</legend>
+                <div class="sw-list">
+                    @foreach (var c in Colors)
+                    {
+                        var pick = c;
+                        bool chosen = string.Equals(color, pick.Value, StringComparison.OrdinalIgnoreCase);
+                        <button type="button" class="sw" aria-pressed="@(chosen ? "true" : "false")" @onclick="() => SetColor(pick.Value)">
+                            <span class="sw-dot" style="--sw:@pick.Swatch">@if (chosen) { <Icon Name="tick" /> }</span>
+                            <span>@pick.Name</span>
+                        </button>
+                    }
+                    <label class="sw" aria-pressed="@(IsOwnColor ? "true" : "false")">
+                        <input type="color" aria-label="Pick your own colour" value="@(IsOwnColor ? color : "#3fd884")" @onchange="e => SetColor(e.Value?.ToString())" />
+                        <span>Your own</span>
+                    </label>
+                </div>
+            </fieldset>
+            <div class="db-small" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;"><span><kbd class="kbd" style="margin:0;">N</kbd> new task</span><span><kbd class="kbd" style="margin:0;">/</kbd> search</span><span><kbd class="kbd" style="margin:0;">Esc</kbd> close a popup</span><span><kbd class="kbd" style="margin:0;">Enter</kbd> save</span></div>
         </section>
 
         <section class="db-card">
@@ -32,7 +66,11 @@
             <div class="db-muted db-small">Location</div>
             <div class="lo-num db-small" style="word-break:break-all;">@dbPath</div>
             <div class="db-muted db-small">Size: @FileSizeMb</div>
-            <p class="db-muted db-tiny" style="margin:0;">Everything stays on this PC only — nothing is sent anywhere. Back up regularly, especially before reinstalling Windows or moving to a new PC.</p>
+            @if (LifeOS.App.Services.PackageInfo.IsStorePackage)
+            {
+                <div class="lo-flash" role="note">Uninstalling Life Craft deletes its data. Export a backup first: backups in your Documents folder stay.</div>
+            }
+            <p class="db-muted db-tiny" style="margin:0;">Your data stays on this device. Back up regularly, especially before uninstalling the app, reinstalling or moving to a new device.</p>
         </section>
     </div>
 
@@ -63,7 +101,7 @@
             <div class="lo-field">
                 <label for="importPath" class="lo-label">Restore from a file somewhere else</label>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <input id="importPath" class="lo-input" style="flex:1;min-width:260px;" @bind="importPath" placeholder="Full path to a Life OS backup (.db) file" />
+                    <input id="importPath" class="lo-input" style="flex:1;min-width:260px;" @bind="importPath" placeholder="Full path to a Life Craft backup (.db) file" />
                     <button type="button" class="lo-btn lo-btn-danger" disabled="@(busy || string.IsNullOrWhiteSpace(importPath))" @onclick="() => pendingRestore = importPath">Restore from this file</button>
                 </div>
             </div>
@@ -72,21 +110,20 @@
 
     <div class="db-grid-2">
         <section class="db-card">
-            <h2 class="db-h2">About Life OS</h2>
-            <div class="db-muted db-small">Life OS for Windows — version 1.0</div>
-            <p class="db-small" style="margin:0;">Life OS is a personal planner that keeps your tasks, projects, studies, skills, goals and daily prayers in one place, and shows how productive your day and week have been. No account, no login, no cloud — everything stays on this PC.</p>
+            <h2 class="db-h2">Parts of Life Craft</h2>
+            <label class="lo-check-label"><input type="checkbox" checked="@prayers" @onchange="e => SetPrayers(e.Value is true)" /> <strong>Daily prayers (namaz) tracking</strong></label>
+            <p class="db-muted db-tiny" style="margin:0;">Turn it off to hide prayer ticks, prayer reminders and prayers in your score. Your notes stay, and nothing is deleted.</p>
         </section>
 
         <section class="db-card">
-            <h2 class="db-h2">Developer</h2>
-            <div class="db-muted db-small">Ahsan Amin Gorsi</div>
-            <p class="db-small" style="margin:0;">Life OS was designed and built by Ahsan Amin Gorsi as a personal productivity tool, then shared for anyone who wants a private, offline planner on their own PC.</p>
+            <h2 class="db-h2">Privacy and about</h2>
+            @if (LifeOS.App.Services.InstallCounter.Configured)
+            {
+                <label class="lo-check-label"><input type="checkbox" checked="@count" @onchange="e => SetCount(e.Value is true)" /> <strong>Count my install</strong> <span class="db-muted db-small">(sent one time only, no personal details)</span></label>
+            }
             <div class="lo-chips">
-                <a class="lo-btn lo-btn-sm" href="https://ahsanamingorsi.com" target="_blank" rel="noopener">Website</a>
-                <a class="lo-btn lo-btn-sm" href="https://github.com/ahsanamingorsi" target="_blank" rel="noopener">GitHub</a>
-                <a class="lo-btn lo-btn-sm" href="https://linkedin.com/in/ahsanamingorsi" target="_blank" rel="noopener">LinkedIn</a>
-                <a class="lo-btn lo-btn-sm" href="https://instagram.com/ahsanamingorsi" target="_blank" rel="noopener">Instagram</a>
-                <a class="lo-btn lo-btn-sm" href="https://x.com/ahsanamingorsi" target="_blank" rel="noopener">Twitter / X</a>
+                <a class="lo-btn lo-btn-sm" href="about">About Life Craft</a>
+                <a class="lo-btn lo-btn-sm" href="@LifeOS.App.Services.AppLinks.Privacy" target="_blank" rel="noopener">Privacy policy</a>
             </div>
         </section>
     </div>
@@ -100,31 +137,96 @@
     private string dbPath = Path.Combine(LifeOS.App.Services.AppPaths.DataDirectory, SqliteDatabase.FileName);
     private static string BackupDir => LifeOS.App.Services.AppPaths.BackupDirectory;
     private string? message, error, importPath, pendingRestore;
-    private bool busy, reduced;
+    private bool busy;
+    private string theme = "system";
     private List<FileInfo> backups = new();
 
     private string FileSizeMb => File.Exists(dbPath) ? $"{new FileInfo(dbPath).Length / 1024.0 / 1024.0:0.##} MB (plus recent changes not yet merged into the file)" : "not created yet";
 
-    protected override void OnInitialized() => LoadBackups();
+    private string userName = "";
+    private bool prayers = true, count;
+
+    private async Task SetPrayers(bool on)
+    {
+        prayers = on;
+        await SaveSetting(LifeOS.MVC.Services.Features.PrayersKey, on);
+        Ui.Toast(on ? "Prayer tracking is on" : "Prayer tracking is off");
+    }
+
+    private async Task SetCount(bool on)
+    {
+        count = on;
+        await SaveSetting(LifeOS.App.Services.UserProfile.CountKey, on);
+        Ui.Toast("Saved");
+    }
+
+    private async Task SaveSetting(string key, bool on)
+    {
+        using var scope = ScopedServices.CreateScope();
+        await LifeOS.App.Services.SettingsStore.SetAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), key, on ? "1" : "0");
+        Ui.NotifyDataChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        LoadBackups();
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        userName = await LifeOS.App.Services.UserProfile.GetNameAsync(db);
+        prayers = await LifeOS.MVC.Services.Features.PrayersOnAsync(db);
+        count = await LifeOS.App.Services.SettingsStore.GetAsync(db, LifeOS.App.Services.UserProfile.CountKey, "") == "1";
+    }
+
+    private async Task SaveName()
+    {
+        using var scope = ScopedServices.CreateScope();
+        await LifeOS.App.Services.UserProfile.SetNameAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), userName);
+        userName = userName.Trim();
+        Ui.Toast("Name saved");
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        try { reduced = await JS.InvokeAsync<bool>("lifeosUi.getEffects"); StateHasChanged(); }
+        try
+        {
+            theme = await JS.InvokeAsync<string>("lifeosTheme.mode");
+            color = await JS.InvokeAsync<string>("lifeosColor.get");
+            StateHasChanged();
+        }
         catch (JSException) { }
     }
 
-    private async Task ToggleEffects()
+    /// <summary>"" = the default green.</summary>
+    private static readonly (string Name, string Value, string Swatch)[] Colors =
     {
-        reduced = !reduced;
-        await JS.InvokeVoidAsync("lifeosUi.setEffects", reduced);
+        ("Green", "", "#22a85f"), ("Blue", "#2563eb", "#2563eb"), ("Purple", "#7c3aed", "#7c3aed"), ("Pink", "#db2777", "#db2777"),
+        ("Red", "#dc2626", "#dc2626"), ("Orange", "#ea580c", "#ea580c"), ("Teal", "#0d9488", "#0d9488"),
+    };
+    private string color = "";
+    private bool IsOwnColor => color.Length > 0 && !Colors.Any(c => string.Equals(c.Value, color, StringComparison.OrdinalIgnoreCase));
+
+    private async Task SetColor(string? value)
+    {
+        color = value ?? "";
+        await JS.InvokeVoidAsync("lifeosColor.set", color);
+    }
+
+    private async Task SetTheme(string? mode)
+    {
+        theme = mode ?? "system";
+        await JS.InvokeVoidAsync("lifeosTheme.set", theme);
+        Ui.NotifyDataChanged();
     }
 
     private void LoadBackups()
     {
-        backups = Directory.Exists(BackupDir)
-            ? new DirectoryInfo(BackupDir).GetFiles("*.db").OrderByDescending(f => f.LastWriteTime).Take(12).ToList()
-            : new List<FileInfo>();
+        // A test copy with its own backup folder does not look at the real old one.
+        var folders = Environment.GetEnvironmentVariable("LIFEOS_BACKUP_DIR") is { Length: > 0 }
+            ? new[] { BackupDir }
+            : new[] { BackupDir, LifeOS.App.Services.AppPaths.OldBackupDirectory };
+        backups = folders.Where(Directory.Exists).SelectMany(f => new DirectoryInfo(f).GetFiles("*.db"))
+            .OrderByDescending(f => f.LastWriteTime).Take(12).ToList();
     }
 
     /// <summary>Copies a database with SQLite's own backup, which is safe while the app is running.</summary>
@@ -143,7 +245,7 @@
         try
         {
             Directory.CreateDirectory(BackupDir);
-            var dest = Path.Combine(BackupDir, $"lifeos-backup-{DateTime.Now:yyyyMMdd-HHmmss}.db");
+            var dest = Path.Combine(BackupDir, $"lifecraft-backup-{DateTime.Now:yyyyMMdd-HHmmss}.db");
             await Task.Run(() => CopyDatabase(dbPath, dest, fromReadOnly: false));
             message = $"Backup saved: {Path.GetFileName(dest)}";
             Ui.Toast("Backup saved");
@@ -165,7 +267,7 @@
         {
             if (!File.Exists(file)) { error = "That file does not exist."; return; }
 
-            // A valid Life OS backup is a SQLite file that contains the task table.
+            // A valid Life Craft backup is a SQLite file that contains the task table.
             bool valid;
             try
             {
@@ -176,10 +278,10 @@
                 valid = Convert.ToInt32(cmd.ExecuteScalar()) > 0;
             }
             catch { valid = false; }
-            if (!valid) { error = "That file is not a valid Life OS backup."; return; }
+            if (!valid) { error = "That file is not a valid Life Craft backup."; return; }
 
             Directory.CreateDirectory(BackupDir);
-            var safety = Path.Combine(BackupDir, $"lifeos-before-restore-{DateTime.Now:yyyyMMdd-HHmmss}.db");
+            var safety = Path.Combine(BackupDir, $"lifecraft-before-restore-{DateTime.Now:yyyyMMdd-HHmmss}.db");
             await Task.Run(() => CopyDatabase(dbPath, safety, fromReadOnly: false));
             await Task.Run(() => CopyDatabase(file, dbPath, fromReadOnly: true));
 

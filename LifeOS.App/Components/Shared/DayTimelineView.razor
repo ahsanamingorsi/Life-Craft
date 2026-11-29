@@ -1,0 +1,101 @@
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@* One day on a single line of time: classes, travel (with its tasks), timed tasks, plan blocks and free gaps. *@
+@if (Line.Holiday != null)
+{
+    <div class="tl-holiday" role="status"><Icon Name="university" /> Holiday@(string.IsNullOrWhiteSpace(Line.Holiday.Note) ? "" : " · " + Line.Holiday.Note)</div>
+}
+@if (!Line.Items.Any())
+{
+    <div class="empty-state">
+        <span class="empty-ico"><Icon Name="clock" /></span>
+        <strong>Nothing at a set time</strong>
+        <span class="db-muted db-small">Classes, travel and tasks with a start time show up here.</span>
+    </div>
+}
+else
+{
+    bool isToday = Line.Date == DateTime.Today;
+    int now = PlanService.NowMinutes();
+    bool nowShown = false;
+    int? busyUntil = null;
+    <ol class="tl">
+        @foreach (var item in Line.Items)
+        {
+            var it = item;
+            bool active = !it.IsCancelled && !it.IsDone;
+            if (isToday && !nowShown && it.Start > now)
+            {
+                nowShown = true;
+                <li class="pl-now" aria-label="Current time"><span>Now · @TimeText.Of(now)</span></li>
+            }
+            if (!it.IsCancelled && busyUntil != null && it.Start - busyUntil >= 15)
+            {
+                <li class="tl-free">Free · @TimeText.Duration(it.Start - busyUntil.Value)</li>
+            }
+            if (!it.IsCancelled) { busyUntil = busyUntil == null ? it.End : Math.Max(busyUntil.Value, it.End); }
+            bool isNow = isToday && active && it.Start <= now && it.End > now;
+            <li class="tl-item k-@it.Kind.ToLowerInvariant() @(it.IsDone ? "is-done" : "") @(it.IsCancelled ? "is-off" : "") @(isNow ? "is-now" : "")" @key="it.Key">
+                <div class="tl-time lo-num">
+                    <strong>@TimeText.Of(it.Start)</strong>
+                    <span>@TimeText.Of(it.End)</span>
+                </div>
+                @if (it.CanToggle)
+                {
+                    <button type="button" class="db-check @(it.IsDone ? "done" : "")" disabled="@Busy"
+                            aria-label="@(it.IsDone ? "Mark as not done" : "Mark as done"): @it.Title" @onclick="() => OnToggle.InvokeAsync(it)">
+                        @if (it.IsDone) { <Icon Name="tick" /> }
+                    </button>
+                }
+                else
+                {
+                    <span class="tl-ico"><Icon Name="@(it.Kind == "Class" ? "university" : "travel")" /></span>
+                }
+                <div class="db-task-body">
+                    <div class="db-task-title">@it.Title</div>
+                    <div class="db-task-meta">@(it.Kind == "Class" ? "Class · " : "")@it.Detail@(it.IsTravelTask ? " · Travel task" : "")</div>
+                    @if (it.Clashes.Any())
+                    {
+                        <div class="tl-clash"><Icon Name="alert" /> Same time as @string.Join(", ", it.Clashes)</div>
+                    }
+                    @if (it.Kind == "Travel" && TravelTasks.Any(t => !t.IsDone))
+                    {
+                        <ul class="tl-travel" aria-label="Travel tasks">
+                            @foreach (var task in TravelTasks.Where(t => !t.IsDone).Take(5))
+                            {
+                                var t = task;
+                                <li @key="@(t.Kind + t.Id)">
+                                    <button type="button" class="db-check" disabled="@Busy" aria-label="Mark as done: @t.Title" @onclick="() => OnToggleTravel.InvokeAsync(t)"></button>
+                                    <span>@t.Title</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+                @if (it.IsCancelled) { <span class="db-badge">Off</span> }
+                else if (isNow) { <span class="db-badge high">Now</span> }
+                <div class="tl-actions">
+                    @if (OnFocus.HasDelegate && it.CanToggle && !it.IsDone)
+                    {
+                        <button type="button" class="lo-btn lo-btn-sm" aria-label="Focus on @it.Title" @onclick="() => OnFocus.InvokeAsync(it)"><Icon Name="clock" /> Focus</button>
+                    }
+                    <button type="button" class="lo-btn lo-btn-sm" aria-label="Edit @it.Title" @onclick="() => TaskActions.Edit(Ui, it.Kind, it.Id, Line.Date)">Edit</button>
+                </div>
+            </li>
+        }
+        @if (isToday && !nowShown)
+        {
+            <li class="pl-now" aria-label="Current time"><span>Now · @TimeText.Of(now)</span></li>
+        }
+    </ol>
+}
+
+@code {
+    [Parameter, EditorRequired] public DayTimeline Line { get; set; } = null!;
+    [Parameter] public List<TravelTask> TravelTasks { get; set; } = new();
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<TimelineItem> OnToggle { get; set; }
+    [Parameter] public EventCallback<TravelTask> OnToggleTravel { get; set; }
+    [Parameter] public EventCallback<TimelineItem> OnFocus { get; set; }
+    [Inject] private AppUi Ui { get; set; } = null!;
+}

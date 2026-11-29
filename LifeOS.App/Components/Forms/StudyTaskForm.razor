@@ -8,6 +8,7 @@
     <ChildContent>
         @if (error != null) { <div class="lo-flash lo-flash-error" role="alert">@error</div> }
         <div class="lo-form">
+            <TimeFields Prefix="stf" @bind-Start="task.StartMinutes" @bind-End="task.EndMinutes" @bind-Travel="task.IsTravelTask" />
             <div class="lo-field">
                 <label for="stf-title" class="lo-label">Task <span aria-hidden="true">*</span></label>
                 <input id="stf-title" class="lo-input" @bind="task.Title" @bind:event="oninput" maxlength="200" placeholder="e.g. Finish chapter 3 exercises" />
@@ -57,7 +58,7 @@
         if (TaskId != 0)
         {
             var t = await db.StudyTasks.AsNoTracking().FirstOrDefaultAsync(x => x.Id == TaskId);
-            if (t != null) { subjectId = t.StudySubjectId; task = new StudyTask { Id = t.Id, StudySubjectId = t.StudySubjectId, Title = t.Title, Notes = t.Notes, DueDate = t.DueDate }; }
+            if (t != null) { subjectId = t.StudySubjectId; task = new StudyTask { Id = t.Id, StudySubjectId = t.StudySubjectId, Title = t.Title, Notes = t.Notes, DueDate = t.DueDate, StartMinutes = t.StartMinutes, EndMinutes = t.EndMinutes, IsTravelTask = t.IsTravelTask }; }
         }
         subjectName = await db.StudySubjects.AsNoTracking().Where(s => s.Id == subjectId).Select(s => s.Name).FirstOrDefaultAsync();
     }
@@ -69,6 +70,8 @@
     {
         task.Title = (task.Title ?? "").Trim();
         if (task.Title.Length == 0) { error = "Enter a task name."; return; }
+        error = LifeOS.MVC.Services.TimeText.Validate(task.StartMinutes, task.EndMinutes, task.DueDate);
+        if (error != null) return;
         busy = true;
         try
         {
@@ -85,7 +88,7 @@
             {
                 var row = await db.StudyTasks.FindAsync(task.Id);
                 if (row == null) { error = "This task no longer exists."; return; }
-                row.Title = task.Title; row.Notes = task.Notes; row.DueDate = task.DueDate;
+                row.Title = task.Title; row.Notes = task.Notes; row.DueDate = task.DueDate; row.StartMinutes = task.StartMinutes; row.EndMinutes = task.EndMinutes; row.IsTravelTask = task.IsTravelTask;
             }
             await db.SaveChangesAsync();
             await LifeOS.App.Services.StudyProgress.RecalculateAsync(db, subjectId);

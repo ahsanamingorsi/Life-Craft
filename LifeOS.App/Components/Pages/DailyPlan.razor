@@ -15,10 +15,8 @@
 else
 {
     var mits = items.Where(i => i.IsMit).OrderBy(i => i.CreatedAt).ToList();
-    var timed = items.Where(i => i.StartMinutes != null).OrderBy(i => i.StartMinutes).ToList();
     var anytime = items.Where(i => i.StartMinutes == null && !i.IsMit).OrderBy(i => i.IsDone).ThenBy(i => i.CreatedAt).ToList();
     bool isToday = day == DateTime.Today;
-    int nowMin = PlanService.NowMinutes();
     int doneCount = items.Count(i => i.IsDone);
 
     <div class="db">
@@ -73,45 +71,14 @@ else
 
         <div class="db-grid-2">
             <section class="db-card" aria-labelledby="tlTitle">
-                <h2 id="tlTitle" class="db-h2">Time blocks</h2>
-                @if (!timed.Any())
-                {
-                    <div class="empty-state">
-                        <span class="empty-ico"><Icon Name="clock" /></span>
-                        <strong>No time blocks yet</strong>
-                        <span class="db-muted db-small">Give an item a start time and it shows up here.</span>
-                    </div>
-                }
-                <div class="pl-timeline">
-                    @{ bool nowShown = false; }
-                    @foreach (var t in timed)
-                    {
-                        bool isNow = isToday && !t.IsDone && t.StartMinutes <= nowMin && (t.EndMinutes ?? t.StartMinutes + 30) > nowMin;
-                        if (isToday && !nowShown && t.StartMinutes > nowMin)
-                        {
-                            nowShown = true;
-                            <div class="pl-now" aria-label="Current time"><span>Now · @PlanService.TimeText(nowMin)</span></div>
-                        }
-                        <div class="pl-block @(t.IsDone ? "is-done" : "") @(isNow ? "is-now" : "")" @key="t.Id">
-                            <div class="pl-time lo-num">@PlanService.TimeText(t.StartMinutes!.Value)@(t.EndMinutes != null ? " – " + PlanService.TimeText(t.EndMinutes.Value) : "")</div>
-                            <button type="button" class="db-check @(t.IsDone ? "done" : "")" disabled="@busy"
-                                    aria-label="@(t.IsDone ? "Mark as not done" : "Mark as done"): @t.Title" @onclick="() => Toggle(t.Id)">
-                                @if (t.IsDone) { <Icon Name="tick" /> }
-                            </button>
-                            <div class="db-task-body">
-                                <div class="db-task-title">@t.Title@(t.IsMit ? " ★" : "")</div>
-                                @if (t.SourceKind != "Free") { <div class="db-task-meta">@SourceLabel(t.SourceKind)</div> }
-                            </div>
-                            @if (isNow) { <span class="db-badge high">Now</span> }
-                            @if (!t.IsDone) { <button type="button" class="lo-btn lo-btn-sm" aria-label="Focus on @t.Title" @onclick="() => FocusOn(t)"><Icon Name="clock" /> Focus</button> }
-                            <button type="button" class="lo-btn lo-btn-sm" aria-label="Edit @t.Title" @onclick='() => Ui.Open("plan-item", t.Id, DayKey)'>Edit</button>
-                        </div>
-                    }
-                    @if (isToday && !nowShown && timed.Any())
-                    {
-                        <div class="pl-now" aria-label="Current time"><span>Now · @PlanService.TimeText(nowMin)</span></div>
-                    }
+                <div class="db-card-head">
+                    <h2 id="tlTitle" class="db-h2">Timeline</h2>
+                    <a class="db-link" href="university">University</a>
                 </div>
+                @if (line != null)
+                {
+                    <DayTimelineView Line="line" TravelTasks="travelTasks" Busy="busy" OnToggle="ToggleLine" OnToggleTravel="ToggleTravel" OnFocus="FocusLine" />
+                }
             </section>
 
             <section class="db-card" aria-labelledby="anyTitle">
@@ -175,12 +142,36 @@ else
     private List<Suggestion> suggestions = new();
     private bool busy;
     private System.Threading.Timer? ticker;
+    private DayTimeline? line;
+    private List<TravelTask> travelTasks = new();
+
+    private Task ToggleLine(TimelineItem item) => ToggleAny(item.Kind, item.Id);
+    private Task ToggleTravel(TravelTask task) => ToggleAny(task.Kind, task.Id);
+
+    private async Task ToggleAny(string kind, int id)
+    {
+        busy = true;
+        try
+        {
+            using var scope = ScopedServices.CreateScope();
+            var state = await TaskActions.ToggleAsync(scope.ServiceProvider, kind, id, day);
+            if (state == null) Ui.Toast("This repeated task can only be ticked on or after its day.");
+            else if (state.Value) Ui.Toast("Done. Nice work!");
+            Ui.NotifyDataChanged();
+        }
+        finally { busy = false; }
+    }
+
+    private Task FocusLine(TimelineItem t) =>
+        FocusOn(t.Kind == "Plan"
+            ? items!.FirstOrDefault(i => i.Id == t.Id) ?? new PlanItem { Title = t.Title }
+            : new PlanItem { Title = t.Title, SourceKind = t.Kind, SourceId = t.Id });
 
     private int DayKey => day.Year * 10000 + day.Month * 100 + day.Day;
 
     private static string SourceLabel(string kind) => kind switch
     {
-        "Task" => "Task", "ProjectTask" => "Project task", "StudyTask" => "Study task", _ => "",
+        "Task" => "Task", "ProjectTask" => "Project task", "StudyTask" => "Study task", "JobTask" => "Job task", _ => "",
     };
 
     protected override async Task OnInitializedAsync()
@@ -204,6 +195,8 @@ else
         using var scope = ScopedServices.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         items = await db.PlanItems.AsNoTracking().Where(p => p.Date == day).ToListAsync();
+        line = await TimelineService.BuildAsync(db, day);
+        travelTasks = await TimelineService.TravelTasksAsync(db, day);
 
         var planned = items.Where(i => i.SourceId != null).Select(i => (i.SourceKind, i.SourceId!.Value)).ToHashSet();
         var list = new List<Suggestion>();
@@ -217,14 +210,25 @@ else
         foreach (var st in (await StudyTaskItems.LoadAllAsync(db))
                      .Where(s => !s.IsCompleted && s.DueDate != null && (s.DueDate.Value.Date == day || (isToday && s.DueDate.Value.Date < day))))
             if (!planned.Contains(("StudyTask", st.Id))) list.Add(new Suggestion("StudyTask", st.Id, st.Title));
+        foreach (var jt in (await JobTaskItems.LoadAllAsync(db))
+                     .Where(s => !s.IsCompleted && s.DueDate != null && (s.DueDate.Value.Date == day || (isToday && s.DueDate.Value.Date < day))))
+            if (!planned.Contains(("JobTask", jt.Id))) list.Add(new Suggestion("JobTask", jt.Id, jt.Title));
         suggestions = list.Take(6).ToList();
     }
 
-    private void FocusOn(PlanItem item)
+    private async Task FocusOn(PlanItem item)
     {
         if (Timer.IsRunning) { Ui.Toast("A focus timer is already running."); return; }
         string kind = item.SourceKind == "Free" || item.SourceId == null ? "Free" : item.SourceKind;
-        Timer.SetTarget(kind, item.SourceId, item.Title);
+        int? refId = item.SourceId;
+        if (kind == "JobTask")
+        {
+            // Hours of a job task are logged on its job.
+            using var scope = ScopedServices.CreateScope();
+            var jobId = await scope.ServiceProvider.GetRequiredService<AppDbContext>().JobTasks.Where(t => t.Id == item.SourceId).Select(t => (int?)t.JobId).FirstOrDefaultAsync();
+            kind = jobId == null ? "Free" : "Job"; refId = jobId;
+        }
+        Timer.SetTarget(kind, refId, item.Title);
         Timer.SetMinutes(25);
         Timer.Start();
         if (!Timer.IsOpen) Timer.Toggle();
@@ -253,7 +257,8 @@ else
     {
         using var scope = ScopedServices.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        db.PlanItems.Add(new PlanItem { Date = day, Title = s.Title, SourceKind = s.Kind, SourceId = s.Id });
+        var (start, end) = await TaskTimes.OfAsync(db, s.Kind, s.Id);
+        db.PlanItems.Add(new PlanItem { Date = day, Title = s.Title, SourceKind = s.Kind, SourceId = s.Id, StartMinutes = start, EndMinutes = end });
         await db.SaveChangesAsync();
         Ui.NotifyDataChanged();
     }

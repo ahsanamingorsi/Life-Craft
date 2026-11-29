@@ -1,0 +1,102 @@
+@inherits OwningComponentBase
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Models
+@using LifeOS.App.Services
+@using Microsoft.EntityFrameworkCore
+@inject LifeOS.App.Services.AppUi Ui
+
+<GlassModal Open="Open" Title="Log job hours" Subtitle="What did you work on?" Size="sm" OnClose="Close">
+    <ChildContent>
+        @if (error != null) { <div class="lo-flash lo-flash-error" role="alert">@error</div> }
+        @if (jobs.Count == 0)
+        {
+            <p class="db-empty">You have no jobs yet. Add a job on the Jobs page first.</p>
+        }
+        else
+        {
+            <div class="lo-form">
+                <div class="lo-field">
+                    <label for="jl-job" class="lo-label">Job <span aria-hidden="true">*</span></label>
+                    <select id="jl-job" class="lo-select" value="@jobId" @onchange="SetJob">
+                        @foreach (var j in jobs) { <option value="@j.Id">@j.Name</option> }
+                    </select>
+                </div>
+                <div class="lo-form-grid">
+                    <div class="lo-field">
+                        <label for="jl-hours" class="lo-label">Hours <span aria-hidden="true">*</span></label>
+                        <input id="jl-hours" type="number" min="0.25" max="24" step="0.25" class="lo-input" value="@hours" @onchange="SetHours" placeholder="2" />
+                    </div>
+                    <div class="lo-field">
+                        <label for="jl-date" class="lo-label">Date</label>
+                        <input id="jl-date" type="date" class="lo-input" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@date.ToString("yyyy-MM-dd")" @onchange="SetDate" />
+                    </div>
+                </div>
+                <div class="lo-field">
+                    <label for="jl-note" class="lo-label">What you did <span class="db-muted">(optional)</span></label>
+                    <input id="jl-note" class="lo-input" @bind="note" maxlength="300" />
+                </div>
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="lo-btn" @onclick="Close" disabled="@busy">Cancel</button>
+        @if (jobs.Count > 0) { <button type="button" class="lo-btn lo-btn-primary" @onclick="Save" disabled="@busy">Log hours</button> }
+    </Footer>
+</GlassModal>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public int JobId { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private bool wasOpen, busy;
+    private string? error, note;
+    private List<Job> jobs = new();
+    private int jobId;
+    private double? hours;
+    private DateTime date = DateTime.Today;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Open && !wasOpen) await LoadAsync();
+        wasOpen = Open;
+    }
+
+    private async Task LoadAsync()
+    {
+        error = null; hours = null; note = null; date = DateTime.Today;
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        jobs = await db.Jobs.AsNoTracking().Where(j => j.Status != "Ended").OrderBy(j => j.Name).ToListAsync();
+        jobId = jobs.Any(j => j.Id == JobId) ? JobId : jobs.FirstOrDefault()?.Id ?? 0;
+    }
+
+    private void SetJob(ChangeEventArgs e) => jobId = int.TryParse(e.Value as string, out var id) ? id : 0;
+    private void SetHours(ChangeEventArgs e) => hours = double.TryParse(e.Value as string, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : null;
+    private void SetDate(ChangeEventArgs e) => date = DateTime.TryParse(e.Value as string, out var d) ? d.Date : DateTime.Today;
+    private Task Close() => OnClose.InvokeAsync();
+
+    private async Task Save()
+    {
+        double h = hours ?? 0;
+        if (jobId == 0) { error = "Choose a job."; return; }
+        if (h <= 0 || h > 24) { error = "Enter hours between 0 and 24."; return; }
+        if (date > DateTime.Today) { error = "You cannot log hours for a future date."; return; }
+        busy = true;
+        try
+        {
+            using var scope = ScopedServices.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var job = await db.Jobs.FindAsync(jobId);
+            if (job == null) { error = "This job no longer exists."; return; }
+            db.JobLogs.Add(new JobLog { JobId = jobId, LogDate = date, Hours = h, Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(), LoggedAt = DateTime.Now });
+            await db.SaveChangesAsync();
+            await JobProgress.RecalculateAsync(db, jobId);
+            Ui.Toast($"{h:0.##}h logged on {job.Name}");
+            Ui.NotifyDataChanged();
+            await OnSaved.InvokeAsync();
+        }
+        finally { busy = false; }
+    }
+}

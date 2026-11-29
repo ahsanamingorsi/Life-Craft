@@ -24,6 +24,13 @@ namespace LifeOS.MVC.Models
 
         public DateTime? DueDate { get; set; }
 
+        // ── Time of day (optional): minutes since midnight ───────────
+        public int? StartMinutes { get; set; }
+        public int? EndMinutes { get; set; }
+
+        /// <summary>A task you do while travelling.</summary>
+        public bool IsTravelTask { get; set; }
+
         public int? EstimatedMinutes { get; set; }
 
         public int? ActualMinutes { get; set; }

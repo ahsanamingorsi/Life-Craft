@@ -10,7 +10,7 @@
     <div class="db-head">
         <div>
             <div class="db-date">Search</div>
-            <h1 class="db-title">Find anything in Life OS.</h1>
+            <h1 class="db-title">Find anything in Life Craft.</h1>
         </div>
     </div>
 
@@ -70,6 +70,18 @@
                     @foreach (var s in studies) { <div class="db-task"><div class="db-task-body"><a class="db-task-title lo-plain-link" href="studies/@s.Id">@s.Name</a></div></div> }
                 </div></section>
             }
+            @if (jobs.Any())
+            {
+                <section class="db-card"><h2 class="db-h2">Jobs</h2><div class="db-task-list">
+                    @foreach (var j in jobs) { <div class="db-task"><div class="db-task-body"><a class="db-task-title lo-plain-link" href="jobs/@j.Id">@j.Name</a><div class="db-task-meta">@j.Company</div></div></div> }
+                </div></section>
+            }
+            @if (jobTasks.Any())
+            {
+                <section class="db-card"><h2 class="db-h2">Job tasks</h2><div class="db-task-list">
+                    @foreach (var t in jobTasks) { <div class="db-task"><div class="db-task-body"><a class="db-task-title lo-plain-link" href="jobs/@t.JobId">@t.Title</a></div></div> }
+                </div></section>
+            }
             @if (skills.Any())
             {
                 <section class="db-card"><h2 class="db-h2">Skills</h2><div class="db-task-list">
@@ -98,8 +110,10 @@
     private List<TechSkill> skills = new();
     private List<StudySubject> studies = new();
     private List<PersonalGoal> goals = new();
+    private List<Job> jobs = new();
+    private List<JobTask> jobTasks = new();
 
-    private bool Empty => !links.Any() && !projects.Any() && !tasks.Any() && !skills.Any() && !studies.Any() && !goals.Any();
+    private bool Empty => !links.Any() && !projects.Any() && !tasks.Any() && !skills.Any() && !studies.Any() && !goals.Any() && !jobs.Any() && !jobTasks.Any();
 
     protected override async Task OnParametersSetAsync()
     {
@@ -124,7 +138,7 @@
         ran = term.Length > 0;
         if (!ran)
         {
-            links.Clear(); projects.Clear(); tasks.Clear(); skills.Clear(); studies.Clear(); goals.Clear();
+            links.Clear(); projects.Clear(); tasks.Clear(); skills.Clear(); studies.Clear(); goals.Clear(); jobs.Clear(); jobTasks.Clear();
             return;
         }
 
@@ -137,6 +151,8 @@
         tasks = await db.PersonalTasks.AsNoTracking().Where(t => t.Title.Contains(term) || (t.Description != null && t.Description.Contains(term))).Take(5).ToListAsync();
         skills = await db.TechSkills.AsNoTracking().Where(s => s.Name.Contains(term) || (s.Notes != null && s.Notes.Contains(term))).Take(5).ToListAsync();
         studies = await db.StudySubjects.AsNoTracking().Where(s => s.Name.Contains(term) || (s.Description != null && s.Description.Contains(term))).Take(5).ToListAsync();
+        jobs = await db.Jobs.AsNoTracking().Where(j => j.Name.Contains(term) || (j.Company != null && j.Company.Contains(term)) || (j.Role != null && j.Role.Contains(term))).Take(5).ToListAsync();
+        jobTasks = await db.JobTasks.AsNoTracking().Where(t => t.Title.Contains(term) || (t.Notes != null && t.Notes.Contains(term))).Take(5).ToListAsync();
         goals = await db.PersonalGoals.AsNoTracking().Where(g => g.Goal.Contains(term) || (g.Notes != null && g.Notes.Contains(term))).Take(5).ToListAsync();
     }
 }

@@ -71,6 +71,102 @@ namespace LifeOS.MVC.Migrations
                     b.ToTable("AppSettings");
                 });
 
+            modelBuilder.Entity("LifeOS.MVC.Models.ClassOff", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ClassSlotId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("UpdatedTicks")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassSlotId");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("SyncId");
+
+                    b.ToTable("ClassOffs");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.ClassSlot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClassType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DaysMask")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EndMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Room")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("SemesterId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StartMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StudySubjectId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Teacher")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<long>("UpdatedTicks")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SemesterId");
+
+                    b.HasIndex("StudySubjectId");
+
+                    b.HasIndex("SyncId");
+
+                    b.ToTable("ClassSlots");
+                });
+
             modelBuilder.Entity("LifeOS.MVC.Models.DayReflection", b =>
                 {
                     b.Property<int>("Id")
@@ -249,6 +345,158 @@ namespace LifeOS.MVC.Migrations
                     b.ToTable("HabitLogs");
                 });
 
+            modelBuilder.Entity("LifeOS.MVC.Models.Job", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Company")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double>("HoursLogged")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("ProgressPercent")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("UpdatedTicks")
+                        .HasColumnType("bigint");
+
+                    b.Property<double>("WeeklyTargetHours")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SyncId");
+
+                    b.ToTable("Jobs");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.JobLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<double>("Hours")
+                        .HasColumnType("float");
+
+                    b.Property<int>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LogDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("LoggedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("UpdatedTicks")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("LogDate");
+
+                    b.HasIndex("SyncId");
+
+                    b.ToTable("JobLogs");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.JobTask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("EndMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsTravelTask")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("StartMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<long>("UpdatedTicks")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("SyncId");
+
+                    b.ToTable("JobTasks");
+                });
+
             modelBuilder.Entity("LifeOS.MVC.Models.PersonalGoal", b =>
                 {
                     b.Property<int>("Id")
@@ -317,10 +565,16 @@ namespace LifeOS.MVC.Migrations
                     b.Property<DateTime?>("DueDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("EndMinutes")
+                        .HasColumnType("int");
+
                     b.Property<int?>("GoalId")
                         .HasColumnType("int");
 
                     b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsTravelTask")
                         .HasColumnType("bit");
 
                     b.Property<string>("Priority")
@@ -341,6 +595,9 @@ namespace LifeOS.MVC.Migrations
 
                     b.Property<DateTime?>("RepeatEndDate")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("StartMinutes")
+                        .HasColumnType("int");
 
                     b.Property<Guid>("SyncId")
                         .HasColumnType("uniqueidentifier");
@@ -498,10 +755,16 @@ namespace LifeOS.MVC.Migrations
                     b.Property<DateTime?>("DueDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("EndMinutes")
+                        .HasColumnType("int");
+
                     b.Property<int?>("EstimatedMinutes")
                         .HasColumnType("int");
 
                     b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsTravelTask")
                         .HasColumnType("bit");
 
                     b.Property<string>("Notes")
@@ -517,6 +780,9 @@ namespace LifeOS.MVC.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StartMinutes")
                         .HasColumnType("int");
 
                     b.Property<string>("Status")
@@ -596,6 +862,41 @@ namespace LifeOS.MVC.Migrations
                     b.HasIndex("SyncId");
 
                     b.ToTable("ReviewEntries");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.Semester", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("UpdatedTicks")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SyncId");
+
+                    b.ToTable("Semesters");
                 });
 
             modelBuilder.Entity("LifeOS.MVC.Models.SpiritualEntry", b =>
@@ -831,12 +1132,21 @@ namespace LifeOS.MVC.Migrations
                     b.Property<DateTime?>("DueDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("EndMinutes")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsTravelTask")
                         .HasColumnType("bit");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("StartMinutes")
+                        .HasColumnType("int");
 
                     b.Property<int>("StudySubjectId")
                         .HasColumnType("int");
@@ -1010,6 +1320,47 @@ namespace LifeOS.MVC.Migrations
                     b.ToTable("TechSkillLogs");
                 });
 
+            modelBuilder.Entity("LifeOS.MVC.Models.TravelBlock", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DaysMask")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EndMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("OnlyOnClassDays")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("StartMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<long>("UpdatedTicks")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SyncId");
+
+                    b.ToTable("TravelBlocks");
+                });
+
             modelBuilder.Entity("LifeOS.MVC.Sync.SyncTombstone", b =>
                 {
                     b.Property<int>("Id")
@@ -1094,6 +1445,34 @@ namespace LifeOS.MVC.Migrations
                     b.ToTable("WebLinks");
                 });
 
+            modelBuilder.Entity("LifeOS.MVC.Models.ClassOff", b =>
+                {
+                    b.HasOne("LifeOS.MVC.Models.ClassSlot", "ClassSlot")
+                        .WithMany("Offs")
+                        .HasForeignKey("ClassSlotId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("ClassSlot");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.ClassSlot", b =>
+                {
+                    b.HasOne("LifeOS.MVC.Models.Semester", "Semester")
+                        .WithMany("Classes")
+                        .HasForeignKey("SemesterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LifeOS.MVC.Models.StudySubject", "StudySubject")
+                        .WithMany()
+                        .HasForeignKey("StudySubjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Semester");
+
+                    b.Navigation("StudySubject");
+                });
+
             modelBuilder.Entity("LifeOS.MVC.Models.HabitLog", b =>
                 {
                     b.HasOne("LifeOS.MVC.Models.Habit", "Habit")
@@ -1103,6 +1482,28 @@ namespace LifeOS.MVC.Migrations
                         .IsRequired();
 
                     b.Navigation("Habit");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.JobLog", b =>
+                {
+                    b.HasOne("LifeOS.MVC.Models.Job", "Job")
+                        .WithMany("Logs")
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Job");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.JobTask", b =>
+                {
+                    b.HasOne("LifeOS.MVC.Models.Job", "Job")
+                        .WithMany("Tasks")
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Job");
                 });
 
             modelBuilder.Entity("LifeOS.MVC.Models.PersonalTask", b =>
@@ -1181,9 +1582,21 @@ namespace LifeOS.MVC.Migrations
                     b.Navigation("TechSkill");
                 });
 
+            modelBuilder.Entity("LifeOS.MVC.Models.ClassSlot", b =>
+                {
+                    b.Navigation("Offs");
+                });
+
             modelBuilder.Entity("LifeOS.MVC.Models.Habit", b =>
                 {
                     b.Navigation("Logs");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.Job", b =>
+                {
+                    b.Navigation("Logs");
+
+                    b.Navigation("Tasks");
                 });
 
             modelBuilder.Entity("LifeOS.MVC.Models.PersonalGoal", b =>
@@ -1194,6 +1607,11 @@ namespace LifeOS.MVC.Migrations
             modelBuilder.Entity("LifeOS.MVC.Models.PersonalTask", b =>
                 {
                     b.Navigation("Completions");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.Semester", b =>
+                {
+                    b.Navigation("Classes");
                 });
 
             modelBuilder.Entity("LifeOS.MVC.Models.StudySubject", b =>

@@ -9,10 +9,10 @@ public partial class App : Application
 
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
-		var window = new Window(new MainPage()) { Title = "Life OS", MinimumWidth = 360, MinimumHeight = 480 };
+		var window = new Window(new MainPage()) { Title = "Life Craft", MinimumWidth = 360, MinimumHeight = 480 };
 #if WINDOWS
 		// Started by "Start with Windows": open minimized so only reminders are active.
-		if (Environment.GetCommandLineArgs().Contains("--minimized"))
+		if (LifeOS.App.Services.AutoStart.StartedAtSignIn())
 		{
 			bool done = false;
 			window.Activated += (_, _) =>
@@ -25,6 +25,21 @@ public partial class App : Application
 			};
 		}
 #endif
+		// While a timer or stopwatch runs, its time is in the window title, so you also see it on the Windows taskbar.
+		var timer = IPlatformApplication.Current?.Services.GetService<LifeOS.App.Services.FocusTimer>();
+		if (timer != null)
+		{
+			string lastTitle = "";
+			timer.Changed += () =>
+			{
+				string title = timer.IsActive
+					? $"{timer.Display}{(string.IsNullOrWhiteSpace(timer.Label) ? "" : " · " + timer.Label)} - Life Craft"
+					: "Life Craft";
+				if (title == lastTitle) return;
+				lastTitle = title;
+				window.Dispatcher.Dispatch(() => window.Title = title);
+			};
+		}
 		return window;
 	}
 }

@@ -30,7 +30,7 @@ else
             <section class="db-card" aria-labelledby="oneTimeTitle">
                 <h2 id="oneTimeTitle" class="db-h2">One-time tasks</h2>
                 <div class="db-task-list">
-                    @if (!oneTime!.Any() && !studyDay.Any())
+                    @if (!oneTime!.Any() && !studyDay.Any() && !jobDay.Any())
                     {
                         <div class="empty-state">
                             <span class="empty-ico"><Icon Name="calendar" /></span>
@@ -48,7 +48,7 @@ else
                             <div class="db-task-body">
                                 <div class="db-task-title">@dt.Task.Title</div>
                                 <div class="db-task-meta">
-                                    @(dt.IsOverdue ? "Overdue · " : "")@(dt.Task.DueDate?.ToString("dd MMM") ?? "")
+                                    @(dt.IsOverdue ? "Overdue · " : "")@(dt.Task.DueDate?.ToString("dd MMM") ?? "")@Time(dt.Task.StartMinutes, dt.Task.EndMinutes)
                                     @if (dt.Task.Goal != null) { @(" · Goal: " + dt.Task.Goal.Goal) }
                                 </div>
                             </div>
@@ -67,10 +67,26 @@ else
                             </button>
                             <div class="db-task-body">
                                 <div class="db-task-title">@st.Title</div>
-                                <div class="db-task-meta">@(stOverdue ? "Overdue · " : "")@(st.DueDate?.ToString("dd MMM") ?? "") · Study: @st.StudySubject?.Name</div>
+                                <div class="db-task-meta">@(stOverdue ? "Overdue · " : "")@(st.DueDate?.ToString("dd MMM") ?? "")@Time(st.StartMinutes, st.EndMinutes) · Study: @st.StudySubject?.Name</div>
                             </div>
                             <span class="db-badge repeat-weekly">Study</span>
                             <button type="button" class="lo-btn lo-btn-sm" aria-label="Edit @st.Title" @onclick='() => Ui.Open("study-task-edit", st.Id)'>Edit</button>
+                        </div>
+                    }
+                    @foreach (var jt in jobDay)
+                    {
+                        bool jtOverdue = !jt.IsCompleted && jt.DueDate.HasValue && jt.DueDate.Value.Date < day;
+                        <div class="db-task @(jt.IsCompleted ? "is-done" : "") @(jtOverdue ? "is-overdue" : "")" @key="@("job" + jt.Id)">
+                            <button type="button" class="db-check @(jt.IsCompleted ? "done" : "")" disabled="@busy"
+                                    aria-label="@(jt.IsCompleted ? "Mark as not done" : "Mark as done"): @jt.Title" @onclick="() => ToggleJob(jt.Id)">
+                                @if (jt.IsCompleted) { <Icon Name="tick" /> }
+                            </button>
+                            <div class="db-task-body">
+                                <div class="db-task-title">@jt.Title</div>
+                                <div class="db-task-meta">@(jtOverdue ? "Overdue · " : "")@(jt.DueDate?.ToString("dd MMM") ?? "")@Time(jt.StartMinutes, jt.EndMinutes) · Job: @jt.Job?.Name</div>
+                            </div>
+                            <span class="db-badge repeat-monthly">Job</span>
+                            <button type="button" class="lo-btn lo-btn-sm" aria-label="Edit @jt.Title" @onclick='() => Ui.Open("job-task-edit", jt.Id)'>Edit</button>
                         </div>
                     }
                 </div>
@@ -96,7 +112,7 @@ else
                             </button>
                             <div class="db-task-body">
                                 <div class="db-task-title">@dt.Task.Title</div>
-                                <div class="db-task-meta">@TaskService.RepeatText(dt.Task)@(dt.Streak > 0 ? $" · {dt.Streak} streak" : "")</div>
+                                <div class="db-task-meta">@TaskService.RepeatText(dt.Task)@Time(dt.Task.StartMinutes, dt.Task.EndMinutes)@(dt.Streak > 0 ? $" · {dt.Streak} streak" : "")</div>
                             </div>
                             <span class="db-badge repeat-@dt.Task.Repeat.ToLowerInvariant()">@dt.Task.Repeat</span>
                             <button type="button" class="lo-btn lo-btn-sm" aria-label="Edit @dt.Task.Title" @onclick='() => Ui.Open("task", dt.Task.Id)'>Edit</button>
@@ -136,7 +152,10 @@ else
     private List<DayTask>? repeated;
     private List<Project>? projects;
     private List<StudyTask> studyDay = new();
+    private List<JobTask> jobDay = new();
     private bool busy;
+
+    private static string Time(int? start, int? end) => start == null ? "" : " · " + TimeText.Range(start, end);
 
     protected override async Task OnInitializedAsync()
     {
@@ -164,7 +183,10 @@ else
         bool isToday = day == DateTime.Today;
         studyDay = (await LifeOS.App.Services.StudyTaskItems.LoadAllAsync(db))
             .Where(s => s.DueDate.HasValue && (s.DueDate.Value.Date == day || (isToday && !s.IsCompleted && s.DueDate.Value.Date < day)))
-            .OrderBy(s => s.IsCompleted).ThenBy(s => s.Title).ToList();
+            .OrderBy(s => s.IsCompleted).ThenBy(s => s.StartMinutes ?? int.MaxValue).ThenBy(s => s.Title).ToList();
+        jobDay = (await LifeOS.App.Services.JobTaskItems.LoadAllAsync(db))
+            .Where(j => j.DueDate.HasValue && (j.DueDate.Value.Date == day || (isToday && !j.IsCompleted && j.DueDate.Value.Date < day)))
+            .OrderBy(j => j.IsCompleted).ThenBy(j => j.StartMinutes ?? int.MaxValue).ThenBy(j => j.Title).ToList();
         projects = await db.Projects.AsNoTracking()
             .Where(p => p.Status == "Active")
             .OrderBy(p => p.Priority).ThenBy(p => p.Deadline ?? DateTime.MaxValue)
@@ -175,6 +197,19 @@ else
     {
         day = newDay.Date;
         await LoadAsync();
+    }
+
+    private async Task ToggleJob(int jobTaskId)
+    {
+        busy = true;
+        try
+        {
+            using var scope = ScopedServices.CreateScope();
+            var result = await LifeOS.App.Services.JobTaskItems.ToggleAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), jobTaskId);
+            if (result != null) Ui.Toast(result.Value.Done ? $"Done: {result.Value.Title}" : $"Reopened: {result.Value.Title}");
+            await LoadAsync();
+        }
+        finally { busy = false; }
     }
 
     private async Task ToggleStudy(int studyTaskId)

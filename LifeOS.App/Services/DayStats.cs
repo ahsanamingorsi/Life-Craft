@@ -11,7 +11,7 @@ namespace LifeOS.App.Services
         int MitsDone, int MitsTotal,
         int FocusMinutes,
         int HabitsDone, int HabitsTotal,
-        double StudyHours, double SkillHours,
+        double StudyHours, double SkillHours, double JobHours,
         double AvgScore, int ScoredDays,
         double AvgMood, int MoodDays,
         int PrayersDone, int PrayersTotal);
@@ -52,10 +52,12 @@ namespace LifeOS.App.Services
             double study = await db.StudySessions.Where(s => s.SessionDate >= from && s.SessionDate < end).SumAsync(s => (double?)s.DurationHours) ?? 0;
             double skill = await db.TechSkillLogs.Where(l => l.LogDate >= from && l.LogDate < end).SumAsync(l => (double?)l.Hours) ?? 0;
 
+            double job = await db.JobLogs.Where(l => l.LogDate >= from && l.LogDate < end).SumAsync(l => (double?)l.Hours) ?? 0;
+
             var moods = await db.DayReflections.AsNoTracking().Where(r => r.Date >= from && r.Date <= to && r.Mood > 0).Select(r => r.Mood).ToListAsync();
 
             return new PeriodStats(from, to, tasksDone, tasksTotal, plan.Count(p => p.IsDone), plan.Count, focus, hDone, hTotal,
-                Math.Round(study, 1), Math.Round(skill, 1),
+                Math.Round(study, 1), Math.Round(skill, 1), Math.Round(job, 1),
                 scoredDays > 0 ? Math.Round(scoreSum / scoredDays) : 0, scoredDays,
                 moods.Count > 0 ? Math.Round(moods.Average(), 1) : 0, moods.Count,
                 prayersDone, prayersTotal);

@@ -1,0 +1,30 @@
+@implements IDisposable
+@inject LifeOS.App.Services.FocusTimer Timer
+
+@if (Timer.IsActive && !Timer.IsOpen)
+{
+    <div class="mini-timer @(Timer.IsRunning ? "running" : "")" role="region" aria-label="Running timer">
+        <button type="button" class="mt-open" aria-label="Open timer" @onclick="Timer.Toggle">
+            <span class="mt-dot" aria-hidden="true"></span>
+            <span class="mt-text">
+                <strong class="lo-num">@Timer.Display</strong>
+                <small>@(string.IsNullOrWhiteSpace(Timer.Label) ? (Timer.Mode == LifeOS.App.Services.TimerMode.Stopwatch ? "Stopwatch" : "Focus") : Timer.Label)</small>
+            </span>
+        </button>
+        @if (Timer.IsRunning)
+        {
+            <button type="button" class="mt-btn" aria-label="Pause" @onclick="Timer.Pause"><Icon Name="pause" /></button>
+        }
+        else
+        {
+            <button type="button" class="mt-btn" aria-label="Resume" @onclick="Timer.Start"><Icon Name="play" /></button>
+        }
+        <button type="button" class="mt-btn" aria-label="Stop and save" @onclick="Timer.Reset"><Icon Name="stop" /></button>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => Timer.Changed += OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Timer.Changed -= OnChanged;
+}

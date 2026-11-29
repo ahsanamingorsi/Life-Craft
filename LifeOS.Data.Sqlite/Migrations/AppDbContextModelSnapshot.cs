@@ -234,6 +234,143 @@ namespace LifeOS.Data.Sqlite.Migrations
                     b.ToTable("HabitLogs");
                 });
 
+            modelBuilder.Entity("LifeOS.MVC.Models.Job", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Company")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("HoursLogged")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ProgressPercent")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedTicks")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("WeeklyTargetHours")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SyncId");
+
+                    b.ToTable("Jobs");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.JobLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Hours")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("JobId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("LogDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("LoggedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedTicks")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("LogDate");
+
+                    b.HasIndex("SyncId");
+
+                    b.ToTable("JobLogs");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.JobTask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("JobId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedTicks")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("SyncId");
+
+                    b.ToTable("JobTasks");
+                });
+
             modelBuilder.Entity("LifeOS.MVC.Models.PersonalGoal", b =>
                 {
                     b.Property<int>("Id")
@@ -1058,6 +1195,28 @@ namespace LifeOS.Data.Sqlite.Migrations
                     b.Navigation("Habit");
                 });
 
+            modelBuilder.Entity("LifeOS.MVC.Models.JobLog", b =>
+                {
+                    b.HasOne("LifeOS.MVC.Models.Job", "Job")
+                        .WithMany("Logs")
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Job");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.JobTask", b =>
+                {
+                    b.HasOne("LifeOS.MVC.Models.Job", "Job")
+                        .WithMany("Tasks")
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Job");
+                });
+
             modelBuilder.Entity("LifeOS.MVC.Models.PersonalTask", b =>
                 {
                     b.HasOne("LifeOS.MVC.Models.PersonalGoal", "Goal")
@@ -1137,6 +1296,13 @@ namespace LifeOS.Data.Sqlite.Migrations
             modelBuilder.Entity("LifeOS.MVC.Models.Habit", b =>
                 {
                     b.Navigation("Logs");
+                });
+
+            modelBuilder.Entity("LifeOS.MVC.Models.Job", b =>
+                {
+                    b.Navigation("Logs");
+
+                    b.Navigation("Tasks");
                 });
 
             modelBuilder.Entity("LifeOS.MVC.Models.PersonalGoal", b =>

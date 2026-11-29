@@ -25,6 +25,21 @@ public partial class App : Application
 			};
 		}
 #endif
+		// While a timer or stopwatch runs, its time is in the window title, so you also see it on the Windows taskbar.
+		var timer = IPlatformApplication.Current?.Services.GetService<LifeOS.App.Services.FocusTimer>();
+		if (timer != null)
+		{
+			string lastTitle = "";
+			timer.Changed += () =>
+			{
+				string title = timer.IsActive
+					? $"{timer.Display}{(string.IsNullOrWhiteSpace(timer.Label) ? "" : " · " + timer.Label)} - Life OS"
+					: "Life OS";
+				if (title == lastTitle) return;
+				lastTitle = title;
+				window.Dispatcher.Dispatch(() => window.Title = title);
+			};
+		}
 		return window;
 	}
 }

@@ -149,18 +149,33 @@ namespace LifeOS.App.Services.Sync
                     using var stream = client.GetStream();
 
                     var chan = await SyncProtocol.ServerHandshakeAsync(stream, await GetCodeAsync(), ct);
-                    var theirs = SyncPayload.Unpack(await chan.ReceiveAsync(ct));
+                    var first = await chan.ReceiveAsync(ct);
+
+                    // A one-byte first message: 'P' = "did anything change?", 'S' = full sync follows.
+                    // (A longer first message is the older protocol: the snapshot itself.)
+                    bool legacy = first.Length > 1;
+                    if (!legacy && first[0] == (byte)'P')
+                    {
+                        using var pingScope = _scopes.CreateScope();
+                        var fp = await SyncEngine.FingerprintAsync(pingScope.ServiceProvider.GetRequiredService<AppDbContext>());
+                        await chan.SendAsync(Encoding.ASCII.GetBytes(fp), ct);
+                        return; // quick check only: not a sync, so do not touch the status text
+                    }
+                    var theirs = SyncPayload.Unpack(legacy ? first : await chan.ReceiveAsync(ct));
 
                     SyncStats stats;
                     JsonObject mine;
+                    string fingerprint;
                     using (var scope = _scopes.CreateScope())
                     {
                         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                         await SyncEngine.EnsureStampsAsync(db);
                         stats = await SyncEngine.MergeAsync(db, theirs);
                         mine = await SyncEngine.ExportAsync(db);
+                        fingerprint = await SyncEngine.FingerprintAsync(db);
                     }
                     await chan.SendAsync(SyncPayload.Pack(mine), ct);
+                    if (!legacy) await chan.SendAsync(Encoding.ASCII.GetBytes(fingerprint), ct);
 
                     LastSyncAt = DateTime.Now;
                     LastMessage = $"Phone synced at {LastSyncAt:HH:mm} ({stats})";
@@ -179,24 +194,44 @@ namespace LifeOS.App.Services.Sync
         public void Dispose() => Stop();
     }
 
-    /// <summary>Phone side (works on PC too): connects to the PC and exchanges changes.</summary>
+
+    /// <summary>
+    /// Phone side (works on PC too): keeps the data of this device and your PC in step, by itself.
+    /// Every 15 seconds (and 2 seconds after any change here) it asks the PC "did anything change?" with a tiny message,
+    /// and runs a full sync only when something did, on either side.
+    /// </summary>
     public sealed class SyncClient : IDisposable
     {
         private readonly IServiceScopeFactory _scopes;
         private readonly AppUi _ui;
         private readonly SemaphoreSlim _one = new(1, 1);
-        private System.Threading.Timer? _timer;
+        private System.Threading.Timer? _timer, _debounce;
+        private string? _lastLocalFp, _lastServerFp;
+        private int _skip;
 
-        public SyncClient(IServiceScopeFactory scopes, AppUi ui) { _scopes = scopes; _ui = ui; }
+        public SyncClient(IServiceScopeFactory scopes, AppUi ui)
+        {
+            _scopes = scopes; _ui = ui;
+            _ui.DataChanged += OnLocalChange;
+        }
 
         public bool Busy { get; private set; }
+        /// <summary>null = not known yet.</summary>
+        public bool? PcReachable { get; private set; }
         public string? LastMessage { get; private set; }
         public DateTime? LastSyncAt { get; private set; }
         public event Action? Changed;
 
-        /// <summary>Syncs once now, then again every 10 minutes while the app is open (only if a PC is saved).</summary>
         public void StartAuto() =>
-            _timer ??= new System.Threading.Timer(_ => _ = SyncNowAsync(silent: true), null, TimeSpan.FromSeconds(8), TimeSpan.FromMinutes(10));
+            _timer ??= new System.Threading.Timer(_ => _ = TickAsync(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15));
+
+        private void OnLocalChange()
+        {
+            if (Busy) return;
+            _skip = 0;
+            _debounce?.Dispose();
+            _debounce = new System.Threading.Timer(_ => _ = TickAsync(), null, TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
+        }
 
         public async Task<(string? Host, string? Code)> GetPeerAsync()
         {
@@ -213,6 +248,7 @@ namespace LifeOS.App.Services.Sync
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             await SettingsStore.SetAsync(db, "sync.peer", host.Trim());
             await SettingsStore.SetAsync(db, "sync.peerCode", SyncProtocol.NormalizeCode(code));
+            _lastLocalFp = _lastServerFp = null; _skip = 0;
         }
 
         public async Task ForgetPeerAsync()
@@ -221,8 +257,94 @@ namespace LifeOS.App.Services.Sync
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             await SettingsStore.SetAsync(db, "sync.peer", "");
             await SettingsStore.SetAsync(db, "sync.peerCode", "");
+            PcReachable = null; _lastLocalFp = _lastServerFp = null;
+            Changed?.Invoke();
         }
 
+        // ── one connection to the PC ──────────────────────────────────────
+        private sealed class Session : IDisposable
+        {
+            public TcpClient Tcp = null!;
+            public NetworkStream Stream = null!;
+            public SecureChannel Chan = null!;
+            public void Dispose() { Stream?.Dispose(); Tcp?.Dispose(); }
+        }
+
+        private static async Task<Session> OpenAsync(string host, string code, int connectSeconds, CancellationToken ct)
+        {
+            // The address can be a list ("192.168.1.5:5198,10.0.0.7:5198", from the QR code): the first one that answers is used.
+            var tcp = new TcpClient();
+            bool connected = false;
+            foreach (var candidate in host.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                connectCts.CancelAfter(TimeSpan.FromSeconds(connectSeconds));
+                string address = candidate; int port = SyncProtocol.TcpPort; // "ip" or "ip:port"
+                int colon = candidate.LastIndexOf(':');
+                if (colon > 0 && candidate.Count(ch => ch == ':') == 1 && int.TryParse(candidate[(colon + 1)..], out var parsedPort))
+                { address = candidate[..colon]; port = parsedPort; }
+                try
+                {
+                    await tcp.ConnectAsync(address, port, connectCts.Token);
+                    connected = true;
+                    break;
+                }
+                catch (Exception e) when (e is OperationCanceledException or SocketException)
+                {
+                    tcp.Dispose();
+                    tcp = new TcpClient();
+                }
+            }
+            if (!connected) { tcp.Dispose(); throw new TimeoutException("PC not found. Is Life OS open on the PC, and are you on the same Wi-Fi?"); }
+            var session = new Session { Tcp = tcp, Stream = tcp.GetStream() };
+            try { session.Chan = await SyncProtocol.ClientHandshakeAsync(session.Stream, code, ct); }
+            catch { session.Dispose(); throw; }
+            return session;
+        }
+
+        private async Task<string> LocalFingerprintAsync()
+        {
+            using var scope = _scopes.CreateScope();
+            return await SyncEngine.FingerprintAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+        }
+
+        // ── the automatic part ────────────────────────────────────────────
+        private async Task TickAsync()
+        {
+            if (Busy) return;
+            if (_skip > 0) { _skip--; return; }
+            var (host, code) = await GetPeerAsync();
+            if (host == null || code == null) return;
+            try
+            {
+                bool need = await LocalFingerprintAsync() != _lastLocalFp;
+                if (!need)
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                    using var session = await OpenAsync(host, code, 3, cts.Token);
+                    await session.Chan.SendAsync(new[] { (byte)'P' }, cts.Token);
+                    var serverFp = Encoding.ASCII.GetString(await session.Chan.ReceiveAsync(cts.Token));
+                    SetReachable(true);
+                    need = serverFp != _lastServerFp;
+                }
+                if (need)
+                {
+                    var result = await SyncNowAsync(silent: true);
+                    if (!result.Ok) _skip = 2;
+                }
+            }
+            catch (UnauthorizedAccessException ex) { LastMessage = ex.Message; SetReachable(true); _skip = 20; Changed?.Invoke(); }
+            catch { SetReachable(false); _skip = 2; }
+        }
+
+        private void SetReachable(bool value)
+        {
+            if (PcReachable == value) return;
+            PcReachable = value;
+            Changed?.Invoke();
+        }
+
+        /// <summary>A full sync right now (the automatic part calls this too).</summary>
         public async Task<(bool Ok, string Message)> SyncNowAsync(bool silent = false)
         {
             var (host, code) = await GetPeerAsync();
@@ -233,15 +355,8 @@ namespace LifeOS.App.Services.Sync
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
                 var ct = cts.Token;
-                using var tcp = new TcpClient();
-                using (var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
-                {
-                    connectCts.CancelAfter(TimeSpan.FromSeconds(5));
-                    try { await tcp.ConnectAsync(host, SyncProtocol.TcpPort, connectCts.Token); }
-                    catch (OperationCanceledException) { throw new TimeoutException("PC not found. Is Life OS open on the PC, and are you on the same Wi-Fi?"); }
-                }
-                using var stream = tcp.GetStream();
-                var chan = await SyncProtocol.ClientHandshakeAsync(stream, code, ct);
+                using var session = await OpenAsync(host, code, 4, ct);
+                var chan = session.Chan;
 
                 JsonObject mine;
                 using (var scope = _scopes.CreateScope())
@@ -250,13 +365,23 @@ namespace LifeOS.App.Services.Sync
                     await SyncEngine.EnsureStampsAsync(db);
                     mine = await SyncEngine.ExportAsync(db);
                 }
+                await chan.SendAsync(new[] { (byte)'S' }, ct);
                 await chan.SendAsync(SyncPayload.Pack(mine), ct);
                 var theirs = SyncPayload.Unpack(await chan.ReceiveAsync(ct));
+                string? serverFp = null;
+                try { serverFp = Encoding.ASCII.GetString(await chan.ReceiveAsync(ct)); }
+                catch (EndOfStreamException) { } // an older PC version does not send it
 
                 SyncStats stats;
                 using (var scope = _scopes.CreateScope())
-                    stats = await SyncEngine.MergeAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), theirs);
+                {
+                    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                    stats = await SyncEngine.MergeAsync(db, theirs);
+                    _lastLocalFp = await SyncEngine.FingerprintAsync(db);
+                }
+                _lastServerFp = serverFp;
 
+                SetReachable(true);
                 LastSyncAt = DateTime.Now;
                 LastMessage = $"Synced at {LastSyncAt:HH:mm} ({stats})";
                 if (stats.Total > 0) _ui.NotifyDataChanged();
@@ -265,12 +390,17 @@ namespace LifeOS.App.Services.Sync
             catch (Exception ex)
             {
                 var msg = ex is UnauthorizedAccessException or TimeoutException ? ex.Message : "Sync failed: " + ex.Message;
+                if (ex is TimeoutException or SocketException or IOException) SetReachable(false);
                 if (!silent || LastMessage == null) LastMessage = msg;
                 return (false, msg);
             }
             finally { Busy = false; _one.Release(); Changed?.Invoke(); }
         }
 
-        public void Dispose() => _timer?.Dispose();
+        public void Dispose()
+        {
+            _ui.DataChanged -= OnLocalChange;
+            _timer?.Dispose(); _debounce?.Dispose();
+        }
     }
 }

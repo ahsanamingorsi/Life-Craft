@@ -15,6 +15,9 @@
 <SpiritualNoteForm Open="@(kind == "spiritual-note")" DayKey="id" OnClose="Close" OnSaved="Close" />
 <ProjectTaskForm Open="@(kind == "project-task" || kind == "project-task-edit")" ProjectId="@(kind == "project-task" ? id : 0)" TaskId="@(kind == "project-task-edit" ? id : 0)" OnClose="Close" OnSaved="Close" />
 <PlanItemForm Open="@(kind == "plan-item" || kind == "plan-mit")" ItemId="id" DayKey="@(context ?? 0)" AsMit="@(kind == "plan-mit" ? 1 : 0)" OnClose="Close" OnSaved="Close" />
+<JobForm Open="@(kind == "job")" JobId="id" OnClose="Close" OnSaved="Close" />
+<JobTaskForm Open="@(kind == "job-task" || kind == "job-task-edit")" JobId="@(kind == "job-task" ? id : 0)" TaskId="@(kind == "job-task-edit" ? id : 0)" OnClose="Close" OnSaved="Close" />
+<JobLogForm Open="@(kind == "job-log")" JobId="id" OnClose="Close" OnSaved="Close" />
 <ShutdownForm Open="@(kind == "shutdown")" OnClose="Close" OnSaved="Close" />
 <WeeklyReviewForm Open="@(kind == "weekly-review")" OnClose="Close" OnSaved="Close" />
 <HabitForm Open="@(kind == "habit")" HabitId="id" OnClose="Close" OnSaved="Close" />

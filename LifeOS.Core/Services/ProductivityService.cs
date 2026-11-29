@@ -62,6 +62,21 @@ namespace LifeOS.MVC.Services
             if (skillDailyTarget > 0)
                 areas.Add(new AreaScore { Name = "Skills", Percent = Pct(skillHours, skillDailyTarget), Value = $"{skillHours:0.#}h" });
 
+            // ── Jobs: hours vs weekly target, and job tasks finished vs due that day ──
+            {
+                var jobParts = new List<double>();
+                double jobTarget = await _db.Jobs.Where(j => j.Status == "Active").SumAsync(j => (double?)j.WeeklyTargetHours) ?? 0;
+                double jobHours = await _db.JobLogs.Where(l => l.LogDate >= day && l.LogDate < next).SumAsync(l => (double?)l.Hours) ?? 0;
+                if (jobTarget > 0) jobParts.Add(Pct(jobHours, jobTarget / 7.0));
+
+                int jobDone = await _db.JobTasks.CountAsync(t => t.CompletedAt >= day && t.CompletedAt < next);
+                int jobOpenDue = await _db.JobTasks.CountAsync(t => t.DueDate < next && (!t.IsCompleted || t.CompletedAt >= next));
+                if (jobDone + jobOpenDue > 0) jobParts.Add(Pct(jobDone, jobDone + jobOpenDue));
+
+                if (jobParts.Count > 0)
+                    areas.Add(new AreaScore { Name = "Jobs", Percent = (int)Math.Round(jobParts.Average()), Value = $"{jobHours:0.#}h · {jobDone} tasks" });
+            }
+
             // ── Habits: average completion of the habits that apply that day ──
             var habits = await _db.Habits.AsNoTracking().Where(h => !h.IsArchived && h.CreatedAt < next).ToListAsync();
             habits = habits.Where(h => HabitMath.IsActiveOn(h, day)).ToList();

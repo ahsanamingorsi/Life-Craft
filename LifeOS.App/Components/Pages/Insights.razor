@@ -117,6 +117,7 @@ else
             yield return Row("Focus", l.FocusMinutes, t.FocusMinutes, " min");
             yield return Row("Habits done", l.HabitsDone, t.HabitsDone, "");
             yield return Row("Study + skills", l.StudyHours + l.SkillHours, t.StudyHours + t.SkillHours, " h");
+            yield return Row("Job hours", l.JobHours, t.JobHours, " h");
             yield return Row("Avg productivity", l.AvgScore, t.AvgScore, "%");
         }
     }

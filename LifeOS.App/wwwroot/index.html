@@ -103,13 +103,23 @@
     <link rel="stylesheet" href="css/app-base.css" />
     <link rel="stylesheet" href="css/lifeos-v2.css" />
     <link rel="stylesheet" href="css/glass.css" />
+    <link rel="stylesheet" href="css/v3.css" />
     <link rel="stylesheet" href="LifeOS.App.styles.css" />
     <link rel="icon" href="data:,">
+    <style>
+        /* Loading screen: the same logo as the splash, fading in gently, so the app opens without a jump. */
+        .boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #070B1A; color: #cbd5e1; font-family: "Segoe UI", system-ui, sans-serif; }
+        .boot-logo { width: min(34vw, 160px); height: auto; animation: bootIn .6s ease-out both, bootPulse 2.4s ease-in-out .6s infinite; }
+        .boot p { margin: 0; font-size: 14px; opacity: .8; animation: bootIn .8s ease-out .2s both; }
+        @keyframes bootIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
+        @keyframes bootPulse { 0%, 100% { filter: drop-shadow(0 0 0 rgba(56,189,248,0)); } 50% { filter: drop-shadow(0 0 18px rgba(56,189,248,.45)); } }
+        @media (prefers-reduced-motion: reduce) { .boot-logo, .boot p { animation: none; } }
+    </style>
     <script>if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add('is-android');</script>
 </head>
 
 <body>
-    <div id="app"><p style="padding:24px;font-family:Segoe UI,sans-serif;">Loading Life OS…</p></div>
+    <div id="app"><div class="boot"><img class="boot-logo" src="images/logo.png" alt="" /><p>Loading Life OS…</p></div></div>
 
     <div id="blazor-error-ui" data-nosnippet>
         Something went wrong.
@@ -117,6 +127,69 @@
         <span class="dismiss">×</span>
     </div>
 
+    <script src="lib/qrcode.min.js"></script>
+    <script src="lib/jsQR.js"></script>
+    <script>
+        // QR code for pairing: the PC draws it, the phone scans it with its camera.
+        window.lifeosQr = {
+            stream: null,
+            timer: null,
+            render: function (id, text) {
+                var el = document.getElementById(id);
+                if (!el) return false;
+                var qr = qrcode(0, 'M');
+                qr.addData(text);
+                qr.make();
+                el.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 4, scalable: true });
+                return true;
+            },
+            start: async function (videoId, dotnet) {
+                this.stop();
+                var video = document.getElementById(videoId);
+                if (!video) return 'no video element';
+                try {
+                    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+                } catch (e) { return 'camera: ' + (e && e.name ? e.name : e); }
+                video.srcObject = this.stream;
+                video.setAttribute('playsinline', 'true');
+                try { await video.play(); } catch (e) { }
+                var canvas = document.createElement('canvas');
+                var ctx = canvas.getContext('2d', { willReadFrequently: true });
+                var self = this;
+                this.timer = setInterval(function () {
+                    if (video.readyState < 2 || !video.videoWidth) return;
+                    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+                    ctx.drawImage(video, 0, 0);
+                    var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    var found = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+                    if (found && found.data) { self.stop(); dotnet.invokeMethodAsync('OnQrScanned', found.data); }
+                }, 250);
+                return 'ok';
+            },
+            stop: function () {
+                if (this.timer) { clearInterval(this.timer); this.timer = null; }
+                if (this.stream) { this.stream.getTracks().forEach(function (t) { t.stop(); }); this.stream = null; }
+            },
+            // Reads back a QR drawn on the page (used to check that the drawn code can be decoded).
+            decode: function (id) {
+                return new Promise(function (resolve) {
+                    var svg = document.querySelector('#' + id + ' svg');
+                    if (!svg) { resolve(null); return; }
+                    var xml = new XMLSerializer().serializeToString(svg);
+                    var img = new Image();
+                    img.onload = function () {
+                        var c = document.createElement('canvas'); c.width = 400; c.height = 400;
+                        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 400, 400); x.drawImage(img, 0, 0, 400, 400);
+                        var d = x.getImageData(0, 0, 400, 400);
+                        var r = jsQR(d.data, 400, 400);
+                        resolve(r ? r.data : null);
+                    };
+                    img.onerror = function () { resolve(null); };
+                    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+                });
+            }
+        };
+    </script>
     <script src="_framework/blazor.webview.js" autostart="false"></script>
 </body>
 </html>

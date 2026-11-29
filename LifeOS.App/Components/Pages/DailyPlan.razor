@@ -180,7 +180,7 @@ else
 
     private static string SourceLabel(string kind) => kind switch
     {
-        "Task" => "Task", "ProjectTask" => "Project task", "StudyTask" => "Study task", _ => "",
+        "Task" => "Task", "ProjectTask" => "Project task", "StudyTask" => "Study task", "JobTask" => "Job task", _ => "",
     };
 
     protected override async Task OnInitializedAsync()
@@ -217,14 +217,25 @@ else
         foreach (var st in (await StudyTaskItems.LoadAllAsync(db))
                      .Where(s => !s.IsCompleted && s.DueDate != null && (s.DueDate.Value.Date == day || (isToday && s.DueDate.Value.Date < day))))
             if (!planned.Contains(("StudyTask", st.Id))) list.Add(new Suggestion("StudyTask", st.Id, st.Title));
+        foreach (var jt in (await JobTaskItems.LoadAllAsync(db))
+                     .Where(s => !s.IsCompleted && s.DueDate != null && (s.DueDate.Value.Date == day || (isToday && s.DueDate.Value.Date < day))))
+            if (!planned.Contains(("JobTask", jt.Id))) list.Add(new Suggestion("JobTask", jt.Id, jt.Title));
         suggestions = list.Take(6).ToList();
     }
 
-    private void FocusOn(PlanItem item)
+    private async Task FocusOn(PlanItem item)
     {
         if (Timer.IsRunning) { Ui.Toast("A focus timer is already running."); return; }
         string kind = item.SourceKind == "Free" || item.SourceId == null ? "Free" : item.SourceKind;
-        Timer.SetTarget(kind, item.SourceId, item.Title);
+        int? refId = item.SourceId;
+        if (kind == "JobTask")
+        {
+            // Hours of a job task are logged on its job.
+            using var scope = ScopedServices.CreateScope();
+            var jobId = await scope.ServiceProvider.GetRequiredService<AppDbContext>().JobTasks.Where(t => t.Id == item.SourceId).Select(t => (int?)t.JobId).FirstOrDefaultAsync();
+            kind = jobId == null ? "Free" : "Job"; refId = jobId;
+        }
+        Timer.SetTarget(kind, refId, item.Title);
         Timer.SetMinutes(25);
         Timer.Start();
         if (!Timer.IsOpen) Timer.Toggle();

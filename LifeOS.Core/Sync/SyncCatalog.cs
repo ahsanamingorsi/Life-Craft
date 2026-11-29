@@ -20,7 +20,8 @@ namespace LifeOS.MVC.Sync
 
         public static readonly Type[] Ordered =
         {
-            typeof(PersonalGoal), typeof(TechSkill), typeof(Project), typeof(StudySubject), typeof(Habit),
+            typeof(PersonalGoal), typeof(TechSkill), typeof(Project), typeof(StudySubject), typeof(Habit), typeof(Job),
+            typeof(JobTask), typeof(JobLog),
             typeof(PersonalTask), typeof(TaskCompletion), typeof(ProjectTask), typeof(StudyTask), typeof(StudySession),
             typeof(StudyNote), typeof(TechSkillLog), typeof(HabitLog), typeof(SpiritualEntry), typeof(ReviewEntry),
             typeof(WebLink), typeof(DayReflection), typeof(PlanItem), typeof(FocusSession),
@@ -52,6 +53,8 @@ namespace LifeOS.MVC.Sync
             "StudyTask" => typeof(StudyTask),
             "StudySubject" => typeof(StudySubject),
             "Skill" => typeof(TechSkill),
+            "Job" => typeof(Job),
+            "JobTask" => typeof(JobTask),
             _ => null,
         };
     }

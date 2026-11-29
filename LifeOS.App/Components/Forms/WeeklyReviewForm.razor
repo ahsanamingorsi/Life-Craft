@@ -16,6 +16,7 @@
                 <div class="dx-stat"><strong class="lo-num">@((stats.FocusMinutes / 60.0).ToString("0.#"))h</strong><span>Focus</span></div>
                 <div class="dx-stat"><strong class="lo-num">@stats.HabitsDone/@stats.HabitsTotal</strong><span>Habits</span></div>
                 <div class="dx-stat"><strong class="lo-num">@(stats.StudyHours + stats.SkillHours)h</strong><span>Study + skills</span></div>
+                <div class="dx-stat"><strong class="lo-num">@stats.JobHours.ToString("0.#")h</strong><span>Job</span></div>
                 <div class="dx-stat"><strong class="lo-num">@(stats.MoodDays > 0 ? stats.AvgMood.ToString("0.#") + "/5" : "–")</strong><span>Avg mood</span></div>
             </div>
             <p class="db-muted db-small">Average productivity this week: <strong class="lo-num">@stats.AvgScore%</strong> · Prayers: @stats.PrayersDone/@stats.PrayersTotal</p>

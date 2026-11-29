@@ -59,6 +59,10 @@ namespace LifeOS.App.Services
                             await ProjectProgress.RecalculateAsync(db, pt.ProjectId);
                         }
                         break;
+                    case "JobTask":
+                        var jt = await db.JobTasks.AsNoTracking().FirstOrDefaultAsync(x => x.Id == sid);
+                        if (jt != null && jt.IsCompleted != done) await JobTaskItems.ToggleAsync(db, sid);
+                        break;
                     case "StudyTask":
                         var st = await db.StudyTasks.AsNoTracking().FirstOrDefaultAsync(x => x.Id == sid);
                         if (st != null && st.IsCompleted != done) await StudyTaskItems.ToggleAsync(db, sid);

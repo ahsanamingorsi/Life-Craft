@@ -16,6 +16,15 @@ public static class MauiProgram
 
 		builder.Services.AddMauiBlazorWebView();
 
+#if ANDROID
+		// Allow the camera inside the page (QR scanning for sync).
+		Microsoft.AspNetCore.Components.WebView.Maui.BlazorWebViewHandler.BlazorWebViewMapper.AppendToMapping("LifeOSCamera", (handler, view) =>
+		{
+			handler.PlatformView.Settings.MediaPlaybackRequiresUserGesture = false;
+			handler.PlatformView.SetWebChromeClient(new CameraChromeClient());
+		});
+#endif
+
 		// Local database: one SQLite file per Windows user, in the app's data folder.
 		var databasePath = Path.Combine(AppPaths.DataDirectory, SqliteDatabase.FileName);
 		builder.Services.AddDbContext<AppDbContext>(options => SqliteDatabase.Configure(options, databasePath));
@@ -34,6 +43,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<INotifier, WindowsNotifier>();
 #elif ANDROID
 		builder.Services.AddSingleton<INotifier, AndroidNotifier>();
+		builder.Services.AddSingleton<ITimerOngoing, AndroidTimerOngoing>();
 #else
 		builder.Services.AddSingleton<INotifier, NullNotifier>();
 #endif

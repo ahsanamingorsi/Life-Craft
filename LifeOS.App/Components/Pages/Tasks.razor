@@ -84,6 +84,7 @@ else
                             @if (!string.IsNullOrWhiteSpace(t.Description)) { <div class="db-task-meta lo-task-note">@t.Description</div> }
                         </div>
                         @if (row.StudyTaskId > 0) { <span class="db-badge repeat-weekly">Study</span> }
+                        else if (row.JobTaskId > 0) { <span class="db-badge repeat-monthly">Job</span> }
                         else if (t.IsRepeated) { <span class="db-badge repeat-@t.Repeat.ToLowerInvariant()">@t.Repeat</span> }
                         else if (t.Priority == "A") { <span class="db-badge high">High</span> }
                         else if (t.Priority == "C") { <span class="db-badge">Low</span> }
@@ -115,6 +116,9 @@ else
         /// <summary>Above 0 when this row is a study subject task (Task is then a stand-in with a negative id).</summary>
         public int StudyTaskId { get; set; }
         public string? SubjectName { get; set; }
+        /// <summary>Above 0 when this row is a job task.</summary>
+        public int JobTaskId { get; set; }
+        public string? JobName { get; set; }
     }
 
     private record FilterDef(string Key, string Label, Func<Tasks, int> Count);
@@ -178,12 +182,14 @@ else
         else { meta.Add((row.IsOverdue ? "Overdue · " : t.DueDate.Value.Date == today ? "Due today · " : "Due ") + t.DueDate.Value.ToString("dd MMM")); }
         if (t.Goal != null) { meta.Add("Goal: " + t.Goal.Goal); }
         if (row.SubjectName != null) { meta.Add("Study: " + row.SubjectName); }
+        if (row.JobName != null) { meta.Add("Job: " + row.JobName); }
         return meta;
     }
 
     private void OpenEdit(TaskRow row)
     {
         if (row.StudyTaskId > 0) Ui.Open("study-task-edit", row.StudyTaskId);
+        else if (row.JobTaskId > 0) Ui.Open("job-task-edit", row.JobTaskId);
         else Ui.Open("task", row.Task.Id);
     }
 
@@ -248,6 +254,23 @@ else
                 SubjectName = s.StudySubject?.Name,
             });
         }
+
+        // Job tasks too.
+        foreach (var j in await JobTaskItems.LoadAllAsync(db))
+        {
+            rows.Add(new TaskRow
+            {
+                Task = new PersonalTask
+                {
+                    Id = MixedTasks.ForJobTask(j.Id), Title = j.Title, Description = j.Notes, DueDate = j.DueDate, Priority = "B",
+                    Repeat = "None", IsCompleted = j.IsCompleted, CompletedAt = j.CompletedAt, CreatedAt = j.CreatedAt,
+                },
+                OccursToday = j.DueDate?.Date == today,
+                IsOverdue = !j.IsCompleted && j.DueDate.HasValue && j.DueDate.Value.Date < today,
+                JobTaskId = j.Id,
+                JobName = j.Job?.Name,
+            });
+        }
     }
 
     private async Task ToggleTask(int id)
@@ -258,7 +281,7 @@ else
             using var scope = ScopedServices.CreateScope();
             if (id < 0)
             {
-                var result = await StudyTaskItems.ToggleAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), -id);
+                var result = await MixedTasks.ToggleAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), id);
                 if (result != null) Ui.Toast(result.Value.Done ? $"Done: {result.Value.Title}" : $"Reopened: {result.Value.Title}");
                 await LoadAsync();
                 return;
@@ -293,7 +316,7 @@ else
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             if (t.Id < 0)
             {
-                await StudyTaskItems.DeleteAsync(db, -t.Id);
+                await MixedTasks.DeleteAsync(db, t.Id);
                 Ui.Toast($"Task '{t.Title}' removed");
                 Ui.NotifyDataChanged();
                 return;

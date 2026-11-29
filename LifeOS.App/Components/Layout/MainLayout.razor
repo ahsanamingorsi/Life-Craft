@@ -17,7 +17,48 @@
 }
 
 <div class="los-shell @(collapsed ? "nav-collapsed" : "")">
-    <nav class="los-nav @(navOpen ? "mobile-open" : "")" aria-label="Main">
+    @* Desktop: a slim icon rail. Groups with several pages open a small menu. *@
+    @if (flyOpen != null)
+    {
+        <div class="rail-scrim" @onclick="() => flyOpen = null"></div>
+    }
+    <nav class="rail" aria-label="Main">
+        <a class="rail-brand" href="" title="Life OS" aria-label="Life OS home"><img src="images/logo.png" alt="" /></a>
+        <div class="rail-items">
+            @foreach (var g in RailGroups)
+            {
+                if (g.Items.Length == 1)
+                {
+                    var it = g.Items[0];
+                    <NavLink class="rail-btn" href="@it.Href" Match="@(it.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)" title="@it.Text" @onclick="() => flyOpen = null">
+                        <Icon Name="@g.Icon" /><span>@g.Label</span>
+                    </NavLink>
+                }
+                else
+                {
+                    <div class="rail-group">
+                        <button type="button" class="rail-btn @(GroupActive(g) ? "active" : "") @(flyOpen == g.Label ? "open" : "")" aria-haspopup="menu" aria-expanded="@(flyOpen == g.Label)" title="@g.Label" @onclick="() => flyOpen = flyOpen == g.Label ? null : g.Label">
+                            <Icon Name="@g.Icon" /><span>@g.Label</span>
+                        </button>
+                        @if (flyOpen == g.Label)
+                        {
+                            <div class="rail-fly" role="menu" aria-label="@g.Label">
+                                <div class="rail-fly-title">@g.Label</div>
+                                @foreach (var it in g.Items)
+                                {
+                                    <NavLink class="rail-fly-link" href="@it.Href" Match="NavLinkMatch.Prefix" role="menuitem" @onclick="() => flyOpen = null">
+                                        <Icon Name="@it.Icon" /><span>@it.Text</span>
+                                    </NavLink>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    </nav>
+
+    <nav class="los-nav los-drawer @(navOpen ? "mobile-open" : "")" aria-label="Main">
         <div class="los-nav-brand">
             <img class="los-nav-logo" src="images/logo.png" alt="" aria-hidden="true" />
             <div class="los-nav-brand-text">
@@ -86,10 +127,10 @@
                     }
                 </div>
 
-                <button type="button" class="los-timer-btn @(Timer.IsRunning ? "running" : Timer.RemainingSeconds < Timer.TotalSeconds ? "active" : "")"
+                <button type="button" class="los-timer-btn @(Timer.IsRunning ? "running" : Timer.IsActive ? "active" : "")"
                         @onclick="Timer.Toggle" title="Focus timer" aria-label="Open focus timer">
                     <Icon Name="clock" />
-                    <span class="lo-timer-label lo-num">@(Timer.IsRunning || Timer.RemainingSeconds < Timer.TotalSeconds ? Timer.Display : "Focus")</span>
+                    <span class="lo-timer-label lo-num">@(Timer.IsActive ? Timer.Display : "Timer")</span>
                 </button>
 
                 <button type="button" class="lo-icon-btn" aria-label="@(dark ? "Switch to light mode" : "Switch to dark mode")" aria-pressed="@(dark ? "true" : "false")" title="@(dark ? "Light glass" : "Dark glass")" @onclick="ToggleTheme">
@@ -105,7 +146,14 @@
 </div>
 
 <nav class="los-tabbar" aria-label="Quick navigation">
-    @foreach (var t in TabItems)
+    @foreach (var t in TabItems.Take(2))
+    {
+        <NavLink class="los-tab" href="@t.Href" Match="@(t.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+            <Icon Name="@t.Icon" /><span>@t.Text</span>
+        </NavLink>
+    }
+    <button type="button" class="los-tab-fab" aria-label="Quick add" aria-haspopup="menu" @onclick="() => quickOpen = !quickOpen"><Icon Name="plus" /></button>
+    @foreach (var t in TabItems.Skip(2).Take(1))
     {
         <NavLink class="los-tab" href="@t.Href" Match="@(t.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
             <Icon Name="@t.Icon" /><span>@t.Text</span>
@@ -115,6 +163,7 @@
 </nav>
 
 <FocusTimerPanel />
+<MiniTimer />
 <FormHost />
 <ToastHost />
 
@@ -125,11 +174,33 @@
 
     private static readonly NavGroup[] Groups =
     {
-        new("Plan", new NavItem[] { new("", "Dashboard", "dashboard"), new("plan", "Daily plan", "calendar"), new("planner", "My day", "clock"), new("tasks", "Tasks", "tasks"), new("projects", "Projects", "projects"), new("studies", "Studies", "studies"), new("skills", "Skills", "skills"), new("habits", "Habits", "flame") }),
+        new("Plan", new NavItem[] { new("", "Dashboard", "dashboard"), new("plan", "Daily plan", "calendar"), new("planner", "My day", "clock"), new("tasks", "Tasks", "tasks"), new("projects", "Projects", "projects"), new("studies", "Studies", "studies"), new("jobs", "Jobs", "jobs"), new("skills", "Skills", "skills"), new("habits", "Habits", "flame") }),
         new("Life", new NavItem[] { new("spiritual", "Spiritual", "spiritual"), new("goals", "Goals", "goals"), new("review", "Review", "review") }),
         new("Library", new NavItem[] { new("links", "Links", "links") }),
         new("Insights", new NavItem[] { new("insights", "Insights", "sparkle"), new("analytics", "Analytics", "analytics"), new("settings", "Settings", "settings") }),
     };
+
+    // The desktop rail: fewer entries; a group with several pages opens a small menu.
+    private record RailGroup(string Label, string Icon, NavItem[] Items);
+    private string? flyOpen;
+
+    private static readonly RailGroup[] RailGroups =
+    {
+        new("Home", "dashboard", new NavItem[] { new("", "Dashboard", "dashboard") }),
+        new("Plan", "calendar", new NavItem[] { new("plan", "Daily plan", "calendar"), new("planner", "My day", "clock"), new("tasks", "Tasks", "tasks") }),
+        new("Work", "jobs", new NavItem[] { new("jobs", "Jobs", "jobs"), new("projects", "Projects", "projects") }),
+        new("Learn", "studies", new NavItem[] { new("studies", "Studies", "studies"), new("skills", "Skills", "skills") }),
+        new("Life", "flame", new NavItem[] { new("habits", "Habits", "flame"), new("spiritual", "Spiritual", "spiritual"), new("goals", "Goals", "goals"), new("review", "Review", "review") }),
+        new("Insights", "analytics", new NavItem[] { new("insights", "Insights", "sparkle"), new("analytics", "Analytics", "analytics") }),
+        new("Links", "links", new NavItem[] { new("links", "Links", "links") }),
+        new("Settings", "settings", new NavItem[] { new("settings", "Settings", "settings") }),
+    };
+
+    private bool GroupActive(RailGroup g)
+    {
+        var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Split('/')[0];
+        return g.Items.Any(i => i.Href == path);
+    }
 
     private static readonly NavItem[] TabItems =
     {
@@ -144,6 +215,8 @@
         new("study-session", "studies", "Study session", "Log hours on a subject"),
         new("skill-log", "skills", "Skill practice", "Log hours or progress"),
         new("study-note", "note", "Study note", "Capture an idea"),
+        new("job-task", "jobs", "Job task", "Something to do for a job"),
+        new("job-log", "clock", "Job hours", "Log hours for a job"),
         new("plan-item", "calendar", "Plan item", "Add to today's plan"),
         new("habit", "flame", "Habit", "Something to repeat daily"),
         new("shutdown", "moon", "Evening shutdown", "Close the day calmly"),
@@ -225,6 +298,7 @@
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
         quickOpen = false;
+        flyOpen = null;
         InvokeAsync(StateHasChanged);
     }
 

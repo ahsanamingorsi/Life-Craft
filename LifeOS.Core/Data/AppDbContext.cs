@@ -41,6 +41,11 @@ namespace LifeOS.MVC.Data
         public DbSet<AppSetting> AppSettings { get; set; }
         public DbSet<SyncTombstone> SyncTombstones { get; set; }
 
+        // ── JOBS ─────────────────────────────────────────────────────────
+        public DbSet<Job> Jobs { get; set; }
+        public DbSet<JobTask> JobTasks { get; set; }
+        public DbSet<JobLog> JobLogs { get; set; }
+
         /// <summary>True while a sync is writing data from another device (keeps that device's timestamps).</summary>
         public bool SuppressSyncStamps { get; set; }
 
@@ -152,6 +157,11 @@ namespace LifeOS.MVC.Data
 
             modelBuilder.Entity<FocusSession>().HasIndex(f => f.StartedAt);
             modelBuilder.Entity<DayReflection>().HasIndex(r => r.Date).IsUnique();
+
+            // ── Jobs: tasks and logs belong to a job ──────────────────────
+            modelBuilder.Entity<JobTask>().HasOne(t => t.Job).WithMany(j => j.Tasks).HasForeignKey(t => t.JobId).OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<JobLog>().HasOne(l => l.Job).WithMany(j => j.Logs).HasForeignKey(l => l.JobId).OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<JobLog>().HasIndex(l => l.LogDate);
 
             // ── Sync: every synced table gets a global id and a "last changed" time (hidden columns) ──
             foreach (var type in SyncCatalog.Ordered)

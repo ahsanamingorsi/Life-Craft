@@ -15,6 +15,7 @@
                     <option value="Task">One of my tasks</option>
                     <option value="ProjectTask">A project task</option>
                     <option value="StudyTask">A study task</option>
+                    <option value="JobTask">A job task</option>
                 </select>
             </div>
             @if (kind != "Free")
@@ -124,6 +125,8 @@
                 .OrderBy(t => t.Title).Take(300).ToListAsync()).Select(t => new Opt(t.Id, t.Title)).ToList(),
             "StudyTask" => (await db.StudyTasks.AsNoTracking().Include(t => t.StudySubject).Where(t => !t.IsCompleted)
                 .OrderBy(t => t.Title).Take(300).ToListAsync()).Select(t => new Opt(t.Id, $"{t.Title} ({t.StudySubject?.Name})")).ToList(),
+            "JobTask" => (await db.JobTasks.AsNoTracking().Include(t => t.Job).Where(t => !t.IsCompleted)
+                .OrderBy(t => t.Title).Take(300).ToListAsync()).Select(t => new Opt(t.Id, $"{t.Title} ({t.Job?.Name})")).ToList(),
             _ => new List<Opt>(),
         };
         // keep a linked item visible even if it is already done

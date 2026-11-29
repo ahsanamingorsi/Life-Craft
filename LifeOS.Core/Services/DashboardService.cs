@@ -132,6 +132,18 @@ namespace LifeOS.MVC.Services
                     : $"{skillHours:0.#}h this week · pick a current skill",
             });
 
+            double jobTarget = await _db.Jobs.Where(j => j.Status == "Active").SumAsync(j => (double?)j.WeeklyTargetHours) ?? 0;
+            double jobHours = await _db.JobLogs.Where(l => l.LogDate >= weekStart && l.LogDate < tomorrow).SumAsync(l => (double?)l.Hours) ?? 0;
+            int activeJobs = await _db.Jobs.CountAsync(j => j.Status == "Active");
+            vm.Levels.Add(new AreaLevel
+            {
+                Name = "Jobs", Icon = "jobs", Url = "/Jobs",
+                Percent = jobTarget > 0 ? ProductivityService.Pct(jobHours, jobTarget) : null,
+                Detail = activeJobs == 0 ? "No active jobs"
+                    : jobTarget > 0 ? $"{jobHours:0.#}h of {jobTarget:0.#}h weekly target"
+                    : $"{jobHours:0.#}h this week · set a weekly target",
+            });
+
             vm.Levels.Add(new AreaLevel
             {
                 Name = "Spiritual", Icon = "spiritual", Url = "/Spiritual",

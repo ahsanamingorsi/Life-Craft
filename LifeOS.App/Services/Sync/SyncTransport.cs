@@ -8,8 +8,9 @@ namespace LifeOS.App.Services.Sync
     /// <summary>Shared pieces of the phone-PC sync: pairing code, key, handshake and encrypted messages.</summary>
     public static class SyncProtocol
     {
-        public const int TcpPort = 5198;
-        public const int DiscoveryPort = 5199;
+        // Fixed ports; LIFEOS_SYNC_PORT only exists so a second test copy of the app can run next to the real one.
+        public static readonly int TcpPort = int.TryParse(Environment.GetEnvironmentVariable("LIFEOS_SYNC_PORT"), out var p) ? p : 5198;
+        public static readonly int DiscoveryPort = TcpPort + 1;
         private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
         private static readonly byte[] Salt = Encoding.UTF8.GetBytes("LifeOS-sync-v1");
 

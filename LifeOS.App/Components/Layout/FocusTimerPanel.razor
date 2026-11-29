@@ -1,89 +1,120 @@
 @implements IDisposable
+@using LifeOS.App.Services
 @using LifeOS.MVC.Data
 @using Microsoft.EntityFrameworkCore
 @inject LifeOS.App.Services.FocusTimer Timer
+@inject LifeOS.App.Services.AppUi Ui
 @inject IServiceScopeFactory Scopes
 
-<div id="timerWidget" class="@(Timer.IsOpen ? "open" : "")" role="dialog" aria-label="Focus timer" aria-hidden="@(Timer.IsOpen ? "false" : "true")">
+<div id="focusPanel" class="tp @(Timer.IsOpen ? "open" : "")" role="dialog" aria-label="Timer and stopwatch" aria-hidden="@(Timer.IsOpen ? "false" : "true")">
     @if (Timer.IsOpen)
     {
-        <div class="lo-timer-head">
-            <div class="lo-timer-title"><Icon Name="clock" /> <span>Focus timer</span></div>
-            <button type="button" class="lo-icon-btn" style="width:36px;height:36px;" aria-label="Close focus timer" @onclick="Timer.Close"><Icon Name="close" /></button>
+        bool countdown = Timer.Mode == TimerMode.Countdown;
+        <div class="tp-head">
+            <div class="tp-tabs" role="tablist" aria-label="Mode">
+                <button type="button" role="tab" aria-selected="@countdown" class="tp-tab @(countdown ? "on" : "")" disabled="@Timer.IsRunning" @onclick="() => Timer.SetMode(TimerMode.Countdown)">Timer</button>
+                <button type="button" role="tab" aria-selected="@(!countdown)" class="tp-tab @(!countdown ? "on" : "")" disabled="@Timer.IsRunning" @onclick="() => Timer.SetMode(TimerMode.Stopwatch)">Stopwatch</button>
+            </div>
+            <button type="button" class="tp-x" aria-label="Close" @onclick="Timer.Close"><Icon Name="close" /></button>
         </div>
-        <div class="lo-timer-body">
-            <div class="lo-timer-ring">
-                <svg width="140" height="140" viewBox="0 0 140 140" aria-hidden="true">
-                    <circle cx="70" cy="70" r="58" fill="none" stroke="var(--lo-track)" stroke-width="8" />
-                    <circle cx="70" cy="70" r="58" fill="none" stroke="@(Timer.RemainingSeconds <= 60 && Timer.IsRunning ? "var(--lo-accent)" : "var(--lo-primary)")" stroke-width="8" stroke-linecap="round"
-                            stroke-dasharray="@Circ.ToString("0.##", Inv)" stroke-dashoffset="@((Circ * (1 - Timer.Fraction)).ToString("0.##", Inv))" transform="rotate(-90 70 70)" />
-                </svg>
-                <div class="lo-timer-center">
-                    <div class="t-display lo-num" role="timer">@Timer.Display</div>
-                    <div class="lo-timer-status" aria-live="polite">@(Timer.JustFinished ? "Done! Take a break." : Timer.IsRunning ? "Focusing…" : Timer.RemainingSeconds < Timer.TotalSeconds ? "Paused" : "Ready")</div>
+
+        <div class="tp-body">
+            <div class="tp-face @(Timer.IsRunning ? "running" : "")">
+                @if (countdown)
+                {
+                    <svg class="tp-ring" viewBox="0 0 120 120" aria-hidden="true">
+                        <circle class="tp-ring-bg" cx="60" cy="60" r="54" />
+                        <circle class="tp-ring-fg @(Timer.RemainingSeconds <= 60 && Timer.IsRunning ? "warn" : "")" cx="60" cy="60" r="54"
+                                stroke-dasharray="@Circ.ToString("0.##", Inv)" stroke-dashoffset="@((Circ * (1 - Timer.Fraction)).ToString("0.##", Inv))" transform="rotate(-90 60 60)" />
+                    </svg>
+                }
+                else
+                {
+                    <div class="tp-pulse" aria-hidden="true"></div>
+                }
+                <div class="tp-center">
+                    <div class="tp-time lo-num" role="timer">@Timer.Display</div>
+                    <div class="tp-status" aria-live="polite">@Timer.StatusText</div>
                 </div>
             </div>
 
-            <label for="tTarget" class="lo-visually-hidden">Focus on</label>
-            <select id="tTarget" class="lo-input" disabled="@Timer.IsRunning" value="@(Timer.Kind + ":" + (Timer.RefId ?? 0))" @onchange="OnTargetChanged">
-                <option value="Free:0">Free focus (type below)</option>
-                @if (opts.Any(o => o.Kind == "Task")) { <optgroup label="Tasks">@foreach (var o in opts.Where(o => o.Kind == "Task")) { <option value="@(o.Kind):@o.Id">@o.Text</option> }</optgroup> }
-                @if (opts.Any(o => o.Kind == "ProjectTask")) { <optgroup label="Project tasks">@foreach (var o in opts.Where(o => o.Kind == "ProjectTask")) { <option value="@(o.Kind):@o.Id">@o.Text</option> }</optgroup> }
-                @if (opts.Any(o => o.Kind == "StudySubject")) { <optgroup label="Study subjects (hours are logged)">@foreach (var o in opts.Where(o => o.Kind == "StudySubject")) { <option value="@(o.Kind):@o.Id">@o.Text</option> }</optgroup> }
-                @if (opts.Any(o => o.Kind == "Skill")) { <optgroup label="Skills (hours are logged)">@foreach (var o in opts.Where(o => o.Kind == "Skill")) { <option value="@(o.Kind):@o.Id">@o.Text</option> }</optgroup> }
-            </select>
-            <label for="tLabel" class="lo-visually-hidden">What are you focusing on?</label>
-            <input id="tLabel" class="lo-input" style="text-align:center;" placeholder="What are you focusing on?" @bind="Timer.Label" />
-            <div class="db-muted db-small" style="text-align:center;">Today: <strong class="lo-num">@todayMinutes</strong> min focused</div>
-
-            <div role="group" aria-label="Timer length" class="lo-timer-presets">
-                @foreach (var m in new[] { 25, 50, 90, 5, 15 })
+            <div class="tp-controls">
+                @if (Timer.IsRunning)
                 {
-                    <button type="button" class="t-preset @(Timer.TotalSeconds == m * 60 ? "on" : "")" aria-pressed="@(Timer.TotalSeconds == m * 60 ? "true" : "false")" @onclick="() => Timer.SetMinutes(m)">@(m)m</button>
+                    <button type="button" class="tp-btn tp-btn-main" @onclick="Timer.Pause"><Icon Name="pause" /> Pause</button>
                 }
+                else
+                {
+                    <button type="button" class="tp-btn tp-btn-main" @onclick="Timer.Start"><Icon Name="play" /> @(Timer.ElapsedSeconds > 0 ? "Resume" : "Start")</button>
+                }
+                <button type="button" class="tp-btn" disabled="@(!Timer.IsActive)" @onclick="StopAndSave">@(countdown ? "Reset" : "Stop & save")</button>
             </div>
-            <div class="lo-inline-form" style="justify-content:center;">
-                <label for="tCustom" class="db-small">Custom minutes</label>
-                <input id="tCustom" type="number" min="1" max="300" class="lo-input lo-input-tiny" @bind="customMinutes" />
-                <button type="button" class="lo-btn lo-btn-sm" @onclick="() => Timer.SetMinutes(customMinutes)">Set</button>
+
+            @if (countdown)
+            {
+                <div class="tp-presets" role="group" aria-label="Timer length">
+                    @foreach (var m in new[] { 15, 25, 50, 90 })
+                    {
+                        <button type="button" class="tp-chip @(Timer.TotalSeconds == m * 60 ? "on" : "")" aria-pressed="@(Timer.TotalSeconds == m * 60)" disabled="@Timer.IsRunning" @onclick="() => Timer.SetMinutes(m)">@(m)m</button>
+                    }
+                    <span class="tp-custom">
+                        <input type="number" min="1" max="600" aria-label="Custom minutes" class="tp-input tp-input-num" @bind="customMinutes" disabled="@Timer.IsRunning" />
+                        <button type="button" class="tp-chip" disabled="@Timer.IsRunning" @onclick="() => Timer.SetMinutes(customMinutes)">Set</button>
+                    </span>
+                </div>
+            }
+            else
+            {
+                <p class="tp-hint">Start when you begin. Stop &amp; save adds the time to what you chose below, so you learn how long a task really takes.</p>
+            }
+
+            <div class="tp-section">
+                <label for="tTarget" class="tp-label">Focus on</label>
+                <select id="tTarget" class="tp-input" disabled="@Timer.IsRunning" value="@(Timer.Kind + ":" + (Timer.RefId ?? 0))" @onchange="OnTargetChanged">
+                    <option value="Free:0">Anything (type below)</option>
+                    @if (opts.Any(o => o.Kind == "Task")) { <optgroup label="Tasks">@foreach (var o in opts.Where(o => o.Kind == "Task")) { <option value="@(o.Kind):@o.Id">@o.Text</option> }</optgroup> }
+                    @if (opts.Any(o => o.Kind == "ProjectTask")) { <optgroup label="Project tasks">@foreach (var o in opts.Where(o => o.Kind == "ProjectTask")) { <option value="@(o.Kind):@o.Id">@o.Text</option> }</optgroup> }
+                    @if (opts.Any(o => o.Kind == "StudySubject")) { <optgroup label="Study subjects (hours are logged)">@foreach (var o in opts.Where(o => o.Kind == "StudySubject")) { <option value="@(o.Kind):@o.Id">@o.Text</option> }</optgroup> }
+                    @if (opts.Any(o => o.Kind == "Job")) { <optgroup label="Jobs (hours are logged)">@foreach (var o in opts.Where(o => o.Kind == "Job")) { <option value="@(o.Kind):@o.Id">@o.Text</option> }</optgroup> }
+                    @if (opts.Any(o => o.Kind == "Skill")) { <optgroup label="Skills (hours are logged)">@foreach (var o in opts.Where(o => o.Kind == "Skill")) { <option value="@(o.Kind):@o.Id">@o.Text</option> }</optgroup> }
+                </select>
+                <input id="tLabel" class="tp-input" aria-label="What are you working on?" placeholder="What are you working on?" @bind="Timer.Label" />
+            </div>
+
+            <div class="tp-stats">
+                <div><strong class="lo-num">@Fmt(todayMinutes)</strong><span>today</span></div>
+                @if (Timer.Kind != "Free")
+                {
+                    <div><strong class="lo-num">@Fmt(targetMinutes)</strong><span>on this</span></div>
+                    <div><strong class="lo-num">@(targetCount == 0 ? "–" : Fmt(targetMinutes / targetCount))</strong><span>average / session</span></div>
+                }
             </div>
 
             @if (!Timer.IsRunning && Timer.ElapsedSeconds == 0)
             {
-                <div class="ft-ritual" role="group" aria-label="Before you start">
-                    <div class="db-muted db-tiny">Before you start</div>
+                <details class="tp-ritual">
+                    <summary>Before you start</summary>
                     @foreach (var (text, idx) in Ritual.Select((t, i) => (t, i)))
                     {
-                        <label class="lo-check-label ft-ritual-item"><input type="checkbox" checked="@ritualChecked[idx]" @onchange="e => ritualChecked[idx] = (bool)e.Value!" /> @text</label>
+                        <label class="tp-check"><input type="checkbox" checked="@ritualChecked[idx]" @onchange="e => ritualChecked[idx] = (bool)e.Value!" /> @text</label>
                     }
-                </div>
+                </details>
             }
-
-            <div class="lo-timer-controls">
-                @if (Timer.IsRunning)
-                {
-                    <button type="button" class="lo-btn lo-btn-primary" style="flex:2;" @onclick="Timer.Pause">Pause</button>
-                }
-                else
-                {
-                    <button type="button" class="lo-btn lo-btn-primary" style="flex:2;" @onclick="Timer.Start">@(Timer.RemainingSeconds < Timer.TotalSeconds && Timer.RemainingSeconds > 0 ? "Resume" : "Start")</button>
-                }
-                <button type="button" class="lo-btn" style="flex:1;" @onclick="Timer.Reset">Reset</button>
-            </div>
         </div>
     }
 </div>
 
 @code {
-    private const double Circ = 2 * Math.PI * 58;
+    private const double Circ = 2 * Math.PI * 54;
     private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
-    private int customMinutes = 30;
     private static readonly string[] Ritual = { "Phone placed away from you", "Notifications silenced", "Water ready", "One clear task chosen" };
     private readonly bool[] ritualChecked = new bool[4];
+    private int customMinutes = 30;
     private record Opt(string Kind, int Id, string Text);
     private List<Opt> opts = new();
-    private int todayMinutes;
+    private int todayMinutes, targetMinutes, targetCount;
     private bool wasOpen;
+    private string lastTargetKey = "";
 
     protected override void OnInitialized()
     {
@@ -91,25 +122,31 @@
         Timer.Logged += OnLogged;
     }
 
-    private void OnChanged() => InvokeAsync(StateHasChanged);
-    private void OnLogged(string _) => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+    private static string Fmt(int minutes) => minutes >= 60 ? $"{minutes / 60}h {minutes % 60:00}m" : $"{minutes}m";
 
-    protected override async Task OnParametersSetAsync() => await RefreshIfOpenedAsync();
+    private void OnChanged() => InvokeAsync(async () =>
+    {
+        // reload the numbers when the target changed (for example started from a task button)
+        var key = Timer.Kind + ":" + Timer.RefId;
+        if (Timer.IsOpen && key != lastTargetKey) await LoadStatsAsync();
+        StateHasChanged();
+    });
 
-    protected override async Task OnAfterRenderAsync(bool firstRender) => await RefreshIfOpenedAsync();
+    private void OnLogged(string _) => InvokeAsync(async () => { await LoadStatsAsync(); StateHasChanged(); });
 
-    private async Task RefreshIfOpenedAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (Timer.IsOpen && !wasOpen)
         {
             wasOpen = true;
-            await LoadAsync();
+            await LoadOptionsAsync();
+            await LoadStatsAsync();
             StateHasChanged();
         }
         else if (!Timer.IsOpen) wasOpen = false;
     }
 
-    private async Task LoadAsync()
+    private async Task LoadOptionsAsync()
     {
         using var scope = Scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -120,11 +157,25 @@
             .Select(t => new Opt("ProjectTask", t.Id, t.Title)));
         list.AddRange((await db.StudySubjects.AsNoTracking().Where(s => s.Status == "Active").OrderBy(s => s.Name).ToListAsync())
             .Select(s => new Opt("StudySubject", s.Id, s.Name)));
+        list.AddRange((await db.Jobs.AsNoTracking().Where(j => j.Status == "Active").OrderBy(j => j.Name).ToListAsync())
+            .Select(j => new Opt("Job", j.Id, j.Name)));
         list.AddRange((await db.TechSkills.AsNoTracking().OrderBy(s => s.Name).ToListAsync())
             .Select(s => new Opt("Skill", s.Id, s.Name)));
         opts = list;
+    }
+
+    private async Task LoadStatsAsync()
+    {
+        using var scope = Scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var today = DateTime.Today; var tomorrow = today.AddDays(1);
         todayMinutes = await db.FocusSessions.Where(f => f.StartedAt >= today && f.StartedAt < tomorrow).SumAsync(f => (int?)f.Minutes) ?? 0;
+        string kind = Timer.Kind; int? refId = Timer.RefId;
+        lastTargetKey = kind + ":" + refId;
+        if (kind == "Free" || refId == null) { targetMinutes = 0; targetCount = 0; return; }
+        var rows = db.FocusSessions.Where(f => f.Kind == kind && f.RefId == refId);
+        targetCount = await rows.CountAsync();
+        targetMinutes = await rows.SumAsync(f => (int?)f.Minutes) ?? 0;
     }
 
     private void OnTargetChanged(ChangeEventArgs e)
@@ -135,6 +186,13 @@
         if (kind == "Free") { Timer.SetTarget("Free", null, ""); return; }
         var o = opts.FirstOrDefault(x => x.Kind == kind && x.Id == id);
         Timer.SetTarget(kind, id, o?.Text ?? "");
+    }
+
+    private void StopAndSave()
+    {
+        bool tooShort = Timer.ElapsedSeconds < 60 && Timer.Mode == TimerMode.Stopwatch && Timer.ElapsedSeconds > 0;
+        Timer.Reset();
+        if (tooShort) Ui.Toast("Under 1 minute is not saved.");
     }
 
     public void Dispose()

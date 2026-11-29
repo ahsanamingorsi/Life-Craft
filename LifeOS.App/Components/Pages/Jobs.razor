@@ -1,0 +1,102 @@
+@page "/jobs"
+@inherits OwningComponentBase
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Models
+@using LifeOS.MVC.Services
+@using Microsoft.EntityFrameworkCore
+@inject LifeOS.App.Services.AppUi Ui
+
+@if (jobs == null)
+{
+    <p class="db-empty">Loading…</p>
+}
+else
+{
+    <div class="db">
+        <div class="db-head">
+            <div>
+                <div class="db-date">Jobs</div>
+                <h1 class="db-title">Your work, in one place.</h1>
+            </div>
+            <div class="db-actions">
+                <button type="button" class="lo-btn" @onclick='() => Ui.Open("job-task")'><Icon Name="tasks" /> Job task</button>
+                <button type="button" class="lo-btn" @onclick='() => Ui.Open("job-log")'><Icon Name="clock" /> Log hours</button>
+                <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("job")'><Icon Name="plus" /> New job</button>
+            </div>
+        </div>
+
+        <div class="db-grid-levels">
+            <div class="db-level"><span class="db-muted db-tiny">Jobs</span><span class="db-level-pct lo-num">@jobs.Count(j => j.Status == "Active")</span><span class="db-muted db-tiny">active</span></div>
+            <div class="db-level"><span class="db-muted db-tiny">This week</span><span class="db-level-pct lo-num">@weekHours.ToString("0.#")h</span><span class="db-muted db-tiny">worked</span></div>
+            <div class="db-level"><span class="db-muted db-tiny">Today</span><span class="db-level-pct lo-num">@todayHours.ToString("0.#")h</span><span class="db-muted db-tiny">worked</span></div>
+            <div class="db-level"><span class="db-muted db-tiny">Open tasks</span><span class="db-level-pct lo-num">@openTasks</span><span class="db-muted db-tiny">@(overdueTasks > 0 ? overdueTasks + " overdue" : "none overdue")</span></div>
+        </div>
+
+        @if (!jobs.Any())
+        {
+            <section class="db-card">
+                <div class="empty-state">
+                    <span class="empty-ico"><Icon Name="jobs" /></span>
+                    <strong>No jobs yet</strong>
+                    <span class="db-muted db-small">Create a job, then add its tasks and log your hours with the focus timer.</span>
+                    <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("job")'><Icon Name="plus" /> Add your first job</button>
+                </div>
+            </section>
+        }
+        <div class="db-grid-2">
+            @foreach (var j in jobs)
+            {
+                <a class="db-card lo-plain-link" href="jobs/@j.Id" @key="j.Id">
+                    <div class="db-card-head">
+                        <div style="min-width:0;">
+                            <div class="db-muted db-tiny">@(string.Join(" · ", new[] { j.Company, j.Role, j.Status }.Where(s => !string.IsNullOrWhiteSpace(s))))</div>
+                            <h3 class="db-h2">@j.Name</h3>
+                        </div>
+                        <span class="lo-num" style="font-weight:800;font-size:1.25rem;">@j.ProgressPercent%</span>
+                    </div>
+                    <div class="db-bar" role="progressbar" aria-label="Tasks done for @j.Name" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@j.ProgressPercent"><span style="width:@Math.Clamp(j.ProgressPercent, 0, 100)%"></span></div>
+                    <div class="db-muted db-tiny lo-num">@j.HoursLogged.ToString("0.#")h logged · @taskCounts.GetValueOrDefault(j.Id, 0) open tasks@(j.WeeklyTargetHours > 0 ? $" · {j.WeeklyTargetHours:0.#}h weekly target" : "")</div>
+                </a>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private List<Job>? jobs;
+    private double weekHours, todayHours;
+    private int openTasks, overdueTasks;
+    private Dictionary<int, int> taskCounts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Ui.DataChanged += OnDataChanged;
+        await LoadAsync();
+    }
+
+    private void OnDataChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) Ui.DataChanged -= OnDataChanged;
+        base.Dispose(disposing);
+    }
+
+    private async Task LoadAsync()
+    {
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var today = DateTime.Today;
+        var weekStart = ProductivityService.WeekStart(today);
+
+        jobs = await db.Jobs.AsNoTracking().OrderBy(j => j.Status == "Ended" ? 2 : j.Status == "Paused" ? 1 : 0).ThenBy(j => j.Name).ToListAsync();
+        var logs = await db.JobLogs.AsNoTracking().Where(l => l.LogDate >= weekStart).ToListAsync();
+        weekHours = logs.Sum(l => l.Hours);
+        todayHours = logs.Where(l => l.LogDate.Date == today).Sum(l => l.Hours);
+
+        var open = await db.JobTasks.AsNoTracking().Where(t => !t.IsCompleted && t.Job!.Status != "Ended").ToListAsync();
+        openTasks = open.Count;
+        overdueTasks = open.Count(t => t.DueDate.HasValue && t.DueDate.Value.Date < today);
+        taskCounts = open.GroupBy(t => t.JobId).ToDictionary(g => g.Key, g => g.Count());
+    }
+}

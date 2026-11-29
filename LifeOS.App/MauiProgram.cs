@@ -53,6 +53,9 @@ public static class MauiProgram
 		builder.Services.AddSingleton<ReminderScheduler>();
 		builder.Services.AddSingleton<ReminderService>();
 
+		// One-time install count (only if the user allowed it).
+		builder.Services.AddSingleton<InstallCounter>();
+
 		// Phone <-> PC sync over Wi-Fi.
 		builder.Services.AddSingleton<LifeOS.App.Services.Sync.SyncServer>();
 		builder.Services.AddSingleton<LifeOS.App.Services.Sync.SyncClient>();
@@ -69,6 +72,7 @@ public static class MauiProgram
 			SqliteDatabase.Migrate(scope.ServiceProvider.GetRequiredService<AppDbContext>());
 
 		app.Services.GetRequiredService<ReminderService>().Start();
+		app.Services.GetRequiredService<InstallCounter>().Start();
 		_ = app.Services.GetRequiredService<LifeOS.App.Services.Sync.SyncServer>().StartIfEnabledAsync();
 		app.Services.GetRequiredService<LifeOS.App.Services.Sync.SyncClient>().StartAuto();
 

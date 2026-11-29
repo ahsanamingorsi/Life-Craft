@@ -1,0 +1,12 @@
+name = "lifeos-counter"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+# Request logs stay off, so nothing about the callers is kept.
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lifeos-installs"
+database_id = "PASTE-YOUR-DATABASE-ID-HERE"

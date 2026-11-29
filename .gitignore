@@ -69,3 +69,7 @@ appsettings.*.local.json
 
 # Android signing key (never upload)
 *.keystore
+
+# Cloudflare tool files of the install counter
+counter/node_modules/
+counter/.wrangler/

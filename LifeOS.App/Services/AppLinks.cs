@@ -16,5 +16,7 @@ namespace LifeOS.App.Services
         /// <summary>Served by GitHub Pages from the docs folder.</summary>
         public const string Privacy = "https://ahsanamingorsi.github.io/Life-OS/privacy.html";
         public const string Website = "https://ahsanamingorsi.com";
+        /// <summary>The install counter (see the counter folder). Empty = nothing is ever sent.</summary>
+        public static readonly string Counter = "";
     }
 }

@@ -244,5 +244,7 @@
 .ng-note { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px; border-radius: 14px; background: var(--g-inner); }
 .ng-note .lo-check-label { min-height: 32px; }
 .ng-note small { font-size: 12px; line-height: 1.5; color: var(--lo-text-2); }
+.up-banner { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 16px; margin-bottom: 14px; border-radius: 16px; background: var(--lo-primary-soft); border: 1px solid var(--lo-primary); }
+.up-banner > div { flex: 1 1 220px; }
 .about-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .ng-card .lo-btn { min-height: 48px; justify-content: center; }

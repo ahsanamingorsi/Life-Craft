@@ -1,5 +1,7 @@
 @page "/about"
 @using LifeOS.App.Services
+@inject UpdateChecker Updates
+@inject AppUi Ui
 
 <div class="db">
     <div class="db-head">
@@ -8,6 +10,10 @@
             <h1 class="db-title">Life OS @AppVersion.Text</h1>
         </div>
         <div class="db-actions">
+            @if (UpdateChecker.Supported)
+            {
+                <button type="button" class="lo-btn lo-btn-primary" disabled="@checking" @onclick="Check">@(checking ? "Checking…" : "Check for updates")</button>
+            }
             <a class="lo-btn" href="settings">Back to Settings</a>
         </div>
     </div>
@@ -49,3 +55,16 @@
         </div>
     </section>
 </div>
+
+@code {
+    private bool checking;
+
+    private async Task Check()
+    {
+        checking = true;
+        bool asked = await Updates.CheckAsync(force: true);
+        checking = false;
+        Ui.Toast(!asked ? "Could not check. Are you online?"
+            : Updates.Available is { } u ? $"Version {u.Version} is available" : "You have the latest version");
+    }
+}

@@ -73,3 +73,6 @@ appsettings.*.local.json
 # Cloudflare tool files of the install counter
 counter/node_modules/
 counter/.wrangler/
+
+# Store packaging output
+BundleArtifacts/

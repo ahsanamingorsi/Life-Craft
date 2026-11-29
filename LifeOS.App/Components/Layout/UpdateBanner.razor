@@ -1,0 +1,30 @@
+@using LifeOS.App.Services
+@implements IDisposable
+@inject UpdateChecker Updates
+@inject AppUi Ui
+
+@if (Updates.Available is { } update && !hidden)
+{
+    <div class="up-banner" role="status">
+        <div>
+            <strong>Life OS @update.Version is available</strong>
+            <div class="db-muted db-small">Download it, then open the file to install. Your data stays.</div>
+        </div>
+        <button type="button" class="lo-btn lo-btn-primary" @onclick="() => Download(update)">Update available: download</button>
+        <button type="button" class="lo-btn" @onclick="() => hidden = true">Later</button>
+    </div>
+}
+
+@code {
+    private bool hidden;
+
+    protected override void OnInitialized() => Updates.Changed += OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Updates.Changed -= OnChanged;
+
+    private async Task Download(AppUpdate update)
+    {
+        try { await Launcher.Default.OpenAsync(update.Url); }
+        catch (Exception) { Ui.Toast("Could not open the browser."); }
+    }
+}

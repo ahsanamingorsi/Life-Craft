@@ -1,10 +1,31 @@
 @using LifeOS.App.Services
 @* First start: asks for the name once (and about the install count, when a counter is set up). *@
 <main class="ng">
+    @if (step < Intro.Length)
+    {
+        var slide = Intro[step];
+        <section class="ng-card" aria-live="polite">
+            <div class="wl-step" @key="step">
+                @if (step == 0) { <img src="images/logo.png" alt="" /> } else { <span class="wl-art"><Icon Name="@slide.Icon" /></span> }
+                <h1>@slide.Title</h1>
+                <p>@slide.Text</p>
+            </div>
+            <div class="wl-dots" aria-label="@($"Step {step + 1} of {Intro.Length + 1}")">
+                @for (int i = 0; i <= Intro.Length; i++) { <span class="@(i == step ? "on" : "")"></span> }
+            </div>
+            <div class="wl-nav">
+                @if (step == 0) { <button type="button" class="lo-btn" @onclick="() => step = Intro.Length">Skip</button> }
+                else { <button type="button" class="lo-btn" @onclick="() => step--">Back</button> }
+                <button type="button" class="lo-btn lo-btn-primary" @onclick="() => step++">Next</button>
+            </div>
+        </section>
+    }
+    else
+    {
     <form class="ng-card" @onsubmit="Save" @onsubmit:preventDefault>
         <img src="images/logo.png" alt="" />
-        <h1>Welcome to Life Craft</h1>
-        <p>What should we call you? Your name stays on this device only.</p>
+        <h1>What should we call you?</h1>
+        <p>Your name stays on this device only.</p>
         <div class="lo-field">
             <label for="ng-name" class="lo-label">Your name <span aria-hidden="true">*</span></label>
             <input id="ng-name" @ref="input" class="lo-input" maxlength="@UserProfile.MaxLength" autocomplete="given-name" @bind="name" @bind:event="oninput"
@@ -20,23 +41,39 @@
         }
         <button type="submit" class="lo-btn lo-btn-primary" disabled="@busy">Start using Life Craft</button>
     </form>
+    }
 </main>
 
 @code {
     [Parameter] public string InitialName { get; set; } = "";
     [Parameter] public EventCallback<(string Name, bool Count)> OnSaved { get; set; }
 
+    private static readonly (string Icon, string Title, string Text)[] Intro =
+    {
+        ("", "Welcome to Life Craft", "Your classes, travel and tasks on one timeline, with the free time in between."),
+        ("university", "Made for student life", "Add your timetable once. Plan what to do on the way to university and back."),
+        ("clock", "Reminders, offline and private", "Get a reminder before a class or task. No account: your data stays on your device."),
+    };
+
+    private int step;
+    private bool focused;
     private ElementReference input;
     private string name = "";
     private string? error;
     private bool busy;
     private bool count = true;
 
-    protected override void OnInitialized() => name = InitialName;
+    protected override void OnInitialized()
+    {
+        name = InitialName;
+        // Someone who already gave a name goes straight to the question that is still open.
+        if (InitialName.Length > 0) step = Intro.Length;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (focused || step < Intro.Length) return;
+        focused = true;
         try { await input.FocusAsync(); }
         catch (Exception) { /* focus is only a convenience */ }
     }

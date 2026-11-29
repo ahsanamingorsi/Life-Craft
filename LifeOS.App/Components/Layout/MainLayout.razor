@@ -26,44 +26,25 @@ else if (userName != null)
 }
 
 <div class="los-shell @(collapsed ? "nav-collapsed" : "")">
-    @* Desktop: a slim icon rail. Groups with several pages open a small menu. *@
-    @if (flyOpen != null)
-    {
-        <div class="rail-scrim" @onclick="() => flyOpen = null"></div>
-    }
-    <nav class="rail" aria-label="Main">
-        <a class="rail-brand" href="" title="Life Craft" aria-label="Life Craft home"><img src="images/logo.png" alt="" /></a>
-        <div class="rail-items">
-            @foreach (var g in RailGroups)
+    @* Desktop: a sidebar with every page and its name. *@
+    <nav class="side" aria-label="Main">
+        <a class="side-brand" href="" aria-label="Life Craft home"><img src="images/logo.png" alt="" /><span>Life Craft</span></a>
+        <div class="side-scroll">
+            @foreach (var group in Groups)
             {
-                if (g.Items.Length == 1)
-                {
-                    var it = g.Items[0];
-                    <NavLink class="rail-btn" href="@it.Href" Match="@(it.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)" title="@it.Text" @onclick="() => flyOpen = null">
-                        <Icon Name="@g.Icon" /><span>@g.Label</span>
-                    </NavLink>
-                }
-                else
-                {
-                    <div class="rail-group">
-                        <button type="button" class="rail-btn @(GroupActive(g) ? "active" : "") @(flyOpen == g.Label ? "open" : "")" aria-haspopup="menu" aria-expanded="@(flyOpen == g.Label)" title="@g.Label" @onclick="() => flyOpen = flyOpen == g.Label ? null : g.Label">
-                            <Icon Name="@g.Icon" /><span>@g.Label</span>
-                        </button>
-                        @if (flyOpen == g.Label)
-                        {
-                            <div class="rail-fly" role="menu" aria-label="@g.Label">
-                                <div class="rail-fly-title">@g.Label</div>
-                                @foreach (var it in g.Items)
-                                {
-                                    <NavLink class="rail-fly-link" href="@it.Href" Match="NavLinkMatch.Prefix" role="menuitem" @onclick="() => flyOpen = null">
-                                        <Icon Name="@it.Icon" /><span>@it.Text</span>
-                                    </NavLink>
-                                }
-                            </div>
-                        }
-                    </div>
-                }
+                <div role="group" aria-label="@group.Label">
+                    <div class="side-label">@group.Label</div>
+                    @foreach (var item in group.Items.Where(i => i.Href is not ("settings" or "about")))
+                    {
+                        <NavLink class="side-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                            <Icon Name="@item.Icon" /><span>@item.Text</span>
+                        </NavLink>
+                    }
+                </div>
             }
+        </div>
+        <div class="side-foot">
+            <NavLink class="side-link" href="settings" Match="NavLinkMatch.Prefix"><Icon Name="settings" /><span>Settings</span></NavLink>
         </div>
     </nav>
 
@@ -142,7 +123,7 @@ else if (userName != null)
                     <span class="lo-timer-label lo-num">@(Timer.IsActive ? Timer.Display : "Timer")</span>
                 </button>
 
-                <button type="button" class="lo-icon-btn" aria-label="@(dark ? "Switch to light mode" : "Switch to dark mode")" aria-pressed="@(dark ? "true" : "false")" title="@(dark ? "Light glass" : "Dark glass")" @onclick="ToggleTheme">
+                <button type="button" class="lo-icon-btn" aria-label="@(dark ? "Switch to light mode" : "Switch to dark mode")" aria-pressed="@(dark ? "true" : "false")" title="@(dark ? "Light theme" : "Dark theme")" @onclick="ToggleTheme">
                     <Icon Name="@(dark ? "sun" : "moon")" />
                 </button>
             </div>
@@ -185,37 +166,17 @@ else if (userName != null)
 
     private static readonly NavGroup[] Groups =
     {
-        new("Plan", new NavItem[] { new("", "Dashboard", "dashboard"), new("plan", "Daily plan", "calendar"), new("planner", "My day", "clock"), new("tasks", "Tasks", "tasks"), new("university", "University", "university"), new("travel", "Travel", "travel"), new("projects", "Projects", "projects"), new("studies", "Studies", "studies"), new("jobs", "Jobs", "jobs"), new("skills", "Skills", "skills"), new("habits", "Habits", "flame") }),
-        new("Life", new NavItem[] { new("spiritual", "Spiritual", "spiritual"), new("goals", "Goals", "goals"), new("review", "Review", "review") }),
-        new("Library", new NavItem[] { new("links", "Links", "links") }),
-        new("Insights", new NavItem[] { new("insights", "Insights", "sparkle"), new("analytics", "Analytics", "analytics"), new("settings", "Settings", "settings"), new("about", "About", "note") }),
+        new("Today", new NavItem[] { new("", "Home", "dashboard"), new("plan", "Daily plan", "calendar"), new("planner", "My day", "clock"), new("tasks", "Tasks", "tasks") }),
+        new("University", new NavItem[] { new("university", "University", "university"), new("travel", "Travel", "travel"), new("studies", "Studies", "studies"), new("skills", "Skills", "skills") }),
+        new("Work", new NavItem[] { new("projects", "Projects", "projects"), new("jobs", "Jobs", "jobs") }),
+        new("Life", new NavItem[] { new("habits", "Habits", "flame"), new("spiritual", "Spiritual", "spiritual"), new("goals", "Goals", "goals"), new("review", "Review", "review") }),
+        new("More", new NavItem[] { new("links", "Links", "links"), new("insights", "Insights", "sparkle"), new("analytics", "Analytics", "analytics"), new("settings", "Settings", "settings"), new("about", "About", "note") }),
     };
 
-    // The desktop rail: fewer entries; a group with several pages opens a small menu.
-    private record RailGroup(string Label, string Icon, NavItem[] Items);
-    private string? flyOpen;
-
-    private static readonly RailGroup[] RailGroups =
-    {
-        new("Home", "dashboard", new NavItem[] { new("", "Dashboard", "dashboard") }),
-        new("Plan", "calendar", new NavItem[] { new("plan", "Daily plan", "calendar"), new("planner", "My day", "clock"), new("tasks", "Tasks", "tasks"), new("travel", "Travel", "travel") }),
-        new("Work", "jobs", new NavItem[] { new("jobs", "Jobs", "jobs"), new("projects", "Projects", "projects") }),
-        new("Learn", "studies", new NavItem[] { new("university", "University", "university"), new("studies", "Studies", "studies"), new("skills", "Skills", "skills") }),
-        new("Life", "flame", new NavItem[] { new("habits", "Habits", "flame"), new("spiritual", "Spiritual", "spiritual"), new("goals", "Goals", "goals"), new("review", "Review", "review") }),
-        new("Insights", "analytics", new NavItem[] { new("insights", "Insights", "sparkle"), new("analytics", "Analytics", "analytics") }),
-        new("Links", "links", new NavItem[] { new("links", "Links", "links") }),
-        new("Settings", "settings", new NavItem[] { new("settings", "Settings", "settings") }),
-    };
-
-    private bool GroupActive(RailGroup g)
-    {
-        var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Split('/')[0];
-        return g.Items.Any(i => i.Href == path);
-    }
-
+    // Phone bottom bar: Home, Today, [add], University, More.
     private static readonly NavItem[] TabItems =
     {
-        new("", "Home", "dashboard"), new("plan", "Plan", "calendar"), new("tasks", "Tasks", "tasks"), new("habits", "Habits", "flame"),
+        new("", "Home", "dashboard"), new("plan", "Today", "calendar"), new("university", "Uni", "university"),
     };
 
     private static readonly QuickItem[] QuickItems =
@@ -276,8 +237,16 @@ else if (userName != null)
         userName = name;
     }
 
+    // The theme can also change in Settings, so the top bar button reads it again after a change.
+    private void OnDataChanged() => InvokeAsync(async () =>
+    {
+        try { dark = await JS.InvokeAsync<string>("lifeosTheme.get") == "dark"; StateHasChanged(); }
+        catch (JSException) { }
+    });
+
     protected override void OnInitialized()
     {
+        Ui.DataChanged += OnDataChanged;
         Timer.Changed += OnTimerChanged;
         Timer.Logged += OnTimerLogged;
         Nav.LocationChanged += OnLocationChanged;
@@ -337,13 +306,13 @@ else if (userName != null)
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
         quickOpen = false;
-        flyOpen = null;
         InvokeAsync(StateHasChanged);
     }
 
     public void Dispose()
     {
         shortcutRef?.Dispose();
+        Ui.DataChanged -= OnDataChanged;
         Timer.Changed -= OnTimerChanged;
         Timer.Logged -= OnTimerLogged;
         Nav.LocationChanged -= OnLocationChanged;

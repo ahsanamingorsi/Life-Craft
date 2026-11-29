@@ -6,22 +6,25 @@
     <title>Life Craft</title>
     <base href="/" />
     <script>
-        // Theme: saved choice, otherwise dark glass. Effects: saved "reduced" or full.
+        // Theme: the user's choice, otherwise the same as the device (and it follows when the device changes).
         (function () {
             var root = document.documentElement;
-            try {
-                var saved = localStorage.getItem("lifeos-theme");
-                root.dataset.theme = saved === "light" ? "light" : "dark";
-                root.dataset.effects = localStorage.getItem("lifeos-effects") === "reduced" ? "reduced" : "full";
-            } catch (e) { root.dataset.theme = "dark"; }
+            var device = window.matchMedia("(prefers-color-scheme: light)");
+            function saved() { try { var v = localStorage.getItem("lifeos-theme"); return v === "light" || v === "dark" ? v : null; } catch (e) { return null; } }
+            function apply() { root.dataset.theme = saved() || (device.matches ? "light" : "dark"); }
+            apply();
+            try { root.dataset.effects = localStorage.getItem("lifeos-effects") === "reduced" ? "reduced" : "full"; } catch (e) { }
+            device.addEventListener("change", apply);
+            window.lifeosTheme = {
+                get: function () { return root.dataset.theme; },
+                mode: function () { return saved() || "system"; },
+                // "light", "dark" or "system"
+                set: function (mode) {
+                    try { if (mode === "system") localStorage.removeItem("lifeos-theme"); else localStorage.setItem("lifeos-theme", mode); } catch (e) { }
+                    if (mode === "system") apply(); else root.dataset.theme = mode;
+                }
+            };
         })();
-        window.lifeosTheme = {
-            get: function () { return document.documentElement.dataset.theme; },
-            set: function (theme) {
-                document.documentElement.dataset.theme = theme;
-                try { localStorage.setItem("lifeos-theme", theme); } catch (e) { }
-            }
-        };
         window.lifeosUi = {
             getFlag: function (key) { try { return localStorage.getItem("lifeos-" + key); } catch (e) { return null; } },
             setFlag: function (key, value) {
@@ -100,19 +103,21 @@
             });
         })();
     </script>
+    <script src="js/app-color.js"></script>
     <link rel="stylesheet" href="css/app-base.css" />
     <link rel="stylesheet" href="css/lifeos-v2.css" />
     <link rel="stylesheet" href="css/glass.css" />
     <link rel="stylesheet" href="css/v3.css" />
+    <link rel="stylesheet" href="css/native.css" />
     <link rel="stylesheet" href="LifeOS.App.styles.css" />
     <link rel="icon" href="data:,">
     <style>
         /* Loading screen: the same logo as the splash, fading in gently, so the app opens without a jump. */
-        .boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #070B1A; color: #cbd5e1; font-family: "Segoe UI", system-ui, sans-serif; }
+        .boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--lo-bg, #0A0F0C); color: var(--lo-text-2, #cbd5e1); font-family: "Segoe UI", system-ui, sans-serif; }
         .boot-logo { width: min(34vw, 160px); height: auto; animation: bootIn .6s ease-out both, bootPulse 2.4s ease-in-out .6s infinite; }
         .boot p { margin: 0; font-size: 14px; opacity: .8; animation: bootIn .8s ease-out .2s both; }
         @keyframes bootIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
-        @keyframes bootPulse { 0%, 100% { filter: drop-shadow(0 0 0 rgba(56,189,248,0)); } 50% { filter: drop-shadow(0 0 18px rgba(56,189,248,.45)); } }
+        @keyframes bootPulse { 0%, 100% { filter: drop-shadow(0 0 0 transparent); } 50% { filter: drop-shadow(0 0 18px var(--lo-primary, #3FD884)); } }
         @media (prefers-reduced-motion: reduce) { .boot-logo, .boot p { animation: none; } }
     </style>
     <script>if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add('is-android');</script>

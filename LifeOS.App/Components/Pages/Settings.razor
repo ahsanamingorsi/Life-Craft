@@ -31,11 +31,34 @@
     <div class="db-grid-2">
         <section class="db-card">
             <h2 class="db-h2">Appearance</h2>
-            <p class="db-muted db-small" style="margin:0;">Life Craft uses frosted-glass effects. Turn them off if the app feels slow on this PC. Light and dark themes are switched from the top bar.</p>
-            <div class="db-small" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;"><span><kbd class="kbd" style="margin:0;">N</kbd> new task</span><span><kbd class="kbd" style="margin:0;">/</kbd> search</span><span><kbd class="kbd" style="margin:0;">Esc</kbd> close a popup</span><span><kbd class="kbd" style="margin:0;">Enter</kbd> save</span></div>
-            <div class="lo-form-actions" style="justify-content:flex-start;">
-                <button type="button" class="lo-btn @(reduced ? "lo-btn-primary" : "")" aria-pressed="@(reduced ? "true" : "false")" @onclick="ToggleEffects">@(reduced ? "Glass effects: off" : "Glass effects: on")</button>
+            <p class="db-muted db-small" style="margin:0;">Choose how Life Craft looks on this device.</p>
+            <div class="lo-field">
+                <label for="set-theme" class="lo-label">Theme</label>
+                <select id="set-theme" class="lo-select" value="@theme" @onchange="e => SetTheme(e.Value?.ToString())">
+                    <option value="system">Same as this device</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                </select>
             </div>
+            <fieldset class="lo-field">
+                <legend class="lo-label">App colour</legend>
+                <div class="sw-list">
+                    @foreach (var c in Colors)
+                    {
+                        var pick = c;
+                        bool chosen = string.Equals(color, pick.Value, StringComparison.OrdinalIgnoreCase);
+                        <button type="button" class="sw" aria-pressed="@(chosen ? "true" : "false")" @onclick="() => SetColor(pick.Value)">
+                            <span class="sw-dot" style="--sw:@pick.Swatch">@if (chosen) { <Icon Name="tick" /> }</span>
+                            <span>@pick.Name</span>
+                        </button>
+                    }
+                    <label class="sw" aria-pressed="@(IsOwnColor ? "true" : "false")">
+                        <input type="color" aria-label="Pick your own colour" value="@(IsOwnColor ? color : "#3fd884")" @onchange="e => SetColor(e.Value?.ToString())" />
+                        <span>Your own</span>
+                    </label>
+                </div>
+            </fieldset>
+            <div class="db-small" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;"><span><kbd class="kbd" style="margin:0;">N</kbd> new task</span><span><kbd class="kbd" style="margin:0;">/</kbd> search</span><span><kbd class="kbd" style="margin:0;">Esc</kbd> close a popup</span><span><kbd class="kbd" style="margin:0;">Enter</kbd> save</span></div>
         </section>
 
         <section class="db-card">
@@ -114,7 +137,8 @@
     private string dbPath = Path.Combine(LifeOS.App.Services.AppPaths.DataDirectory, SqliteDatabase.FileName);
     private static string BackupDir => LifeOS.App.Services.AppPaths.BackupDirectory;
     private string? message, error, importPath, pendingRestore;
-    private bool busy, reduced;
+    private bool busy;
+    private string theme = "system";
     private List<FileInfo> backups = new();
 
     private string FileSizeMb => File.Exists(dbPath) ? $"{new FileInfo(dbPath).Length / 1024.0 / 1024.0:0.##} MB (plus recent changes not yet merged into the file)" : "not created yet";
@@ -164,14 +188,35 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        try { reduced = await JS.InvokeAsync<bool>("lifeosUi.getEffects"); StateHasChanged(); }
+        try
+        {
+            theme = await JS.InvokeAsync<string>("lifeosTheme.mode");
+            color = await JS.InvokeAsync<string>("lifeosColor.get");
+            StateHasChanged();
+        }
         catch (JSException) { }
     }
 
-    private async Task ToggleEffects()
+    /// <summary>"" = the default green.</summary>
+    private static readonly (string Name, string Value, string Swatch)[] Colors =
     {
-        reduced = !reduced;
-        await JS.InvokeVoidAsync("lifeosUi.setEffects", reduced);
+        ("Green", "", "#22a85f"), ("Blue", "#2563eb", "#2563eb"), ("Purple", "#7c3aed", "#7c3aed"), ("Pink", "#db2777", "#db2777"),
+        ("Red", "#dc2626", "#dc2626"), ("Orange", "#ea580c", "#ea580c"), ("Teal", "#0d9488", "#0d9488"),
+    };
+    private string color = "";
+    private bool IsOwnColor => color.Length > 0 && !Colors.Any(c => string.Equals(c.Value, color, StringComparison.OrdinalIgnoreCase));
+
+    private async Task SetColor(string? value)
+    {
+        color = value ?? "";
+        await JS.InvokeVoidAsync("lifeosColor.set", color);
+    }
+
+    private async Task SetTheme(string? mode)
+    {
+        theme = mode ?? "system";
+        await JS.InvokeVoidAsync("lifeosTheme.set", theme);
+        Ui.NotifyDataChanged();
     }
 
     private void LoadBackups()

@@ -7,9 +7,9 @@
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   IgnorableNamespaces="uap rescap desktop">
 
-  <!-- Before the Store upload, copy Name, Publisher and PublisherDisplayName from
-       Partner Center > your app > Product identity. -->
-  <Identity Name="AhsanAminGorsi.LifeCraft" Publisher="CN=00000000-0000-0000-0000-000000000000" Version="0.0.0.0" />
+  <!-- Name, Publisher and PublisherDisplayName are the app's identity in
+       Partner Center > Product identity. The Store refuses a package with other values. -->
+  <Identity Name="AhsanAminGorsi.LifeCraft" Publisher="CN=10928EF5-1434-468B-926C-BBB027966698" Version="0.0.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="A422F64E-08FC-43B8-A76A-5B0F5F5351C9" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
@@ -41,7 +41,7 @@
       </uap:VisualElements>
       <Extensions>
         <!-- "Start with Windows" in Settings. Off until the user switches it on. -->
-        <desktop:Extension Category="windows.startupTask" Executable="LifeOS.App.exe" EntryPoint="Windows.FullTrustApplication">
+        <desktop:Extension Category="windows.startupTask" Executable="LifeCraft.exe" EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask TaskId="LifeCraftStartup" Enabled="false" DisplayName="Life Craft" />
         </desktop:Extension>
       </Extensions>

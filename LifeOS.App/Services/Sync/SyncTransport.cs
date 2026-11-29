@@ -89,7 +89,7 @@ namespace LifeOS.App.Services.Sync
         {
             var key = DeriveKey(code);
             var hello = await ReadFrameAsync(s, ct, 1024);
-            if (hello.Length != 20 || Encoding.ASCII.GetString(hello, 0, 4) != "LOS1") throw new InvalidDataException("Not a Life OS client.");
+            if (hello.Length != 20 || Encoding.ASCII.GetString(hello, 0, 4) != "LOS1") throw new InvalidDataException("Not a Life Craft client.");
             var nonceC = hello[4..];
             var nonceS = RandomNumberGenerator.GetBytes(16);
             await WriteFrameAsync(s, nonceS.Concat(Hmac(key, "S", nonceC, nonceS)).ToArray(), ct);

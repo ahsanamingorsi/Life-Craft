@@ -19,7 +19,7 @@
 
 <section class="db-card" aria-labelledby="syncTitle">
     <div class="db-card-head"><h2 id="syncTitle" class="db-h2">Phone &amp; PC sync</h2></div>
-    <p class="db-muted db-small" style="margin-top:0;">Your data is copied between your PC and phone over your own Wi-Fi. Nothing goes to the internet. Both devices must be on the same Wi-Fi, and Life OS must be open on the PC. Everything stays encrypted with your pairing code.</p>
+    <p class="db-muted db-small" style="margin-top:0;">Your data is copied between your PC and phone over your own Wi-Fi. Nothing goes to the internet. Both devices must be on the same Wi-Fi, and Life Craft must be open on the PC. Everything stays encrypted with your pairing code.</p>
 
     @if (showServer)
     {
@@ -33,13 +33,13 @@
                 <div class="db-muted db-tiny">PC address: <span class="lo-num">@(addresses.Count == 0 ? "not connected to Wi-Fi" : string.Join("  or  ", addresses))</span></div>
                 <div class="sy-qr-row">
                     <div id="syncQr" class="sy-qr" role="img" aria-label="QR code with the pairing code and PC address"></div>
-                    <div class="db-small">On your phone open Life OS, then Settings, then <strong>Scan QR code</strong>, and point the camera here. No typing needed.</div>
+                    <div class="db-small">On your phone open Life Craft, then Settings, then <strong>Scan QR code</strong>, and point the camera here. No typing needed.</div>
                 </div>
                 <div class="lo-form-actions" style="justify-content:flex-start;margin-top:8px;">
                     <button type="button" class="lo-btn lo-btn-sm" @onclick="NewCode">Make a new code</button>
                 </div>
             </div>
-            <p class="db-muted db-tiny">The first time, Windows may ask to allow Life OS on your network. Choose "Private networks". @Server.LastMessage</p>
+            <p class="db-muted db-tiny">The first time, Windows may ask to allow Life Craft on your network. Choose "Private networks". @Server.LastMessage</p>
         }
         else if (Server.LastMessage != null) { <p class="db-muted db-tiny">@Server.LastMessage</p> }
     }
@@ -148,7 +148,7 @@
     {
         scanning = false;
         const string prefix = "lifeos://sync?";
-        if (!text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) { message = "That QR code is not a Life OS pairing code."; StateHasChanged(); return; }
+        if (!text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) { message = "That QR code is not a Life Craft pairing code."; StateHasChanged(); return; }
         string? c = null, h = null;
         foreach (var part in text[prefix.Length..].Split('&'))
         {
@@ -187,7 +187,7 @@
         var ip = await SyncDiscovery.FindPcAsync();
         finding = false;
         if (ip != null) { host = ip; message = "Found your PC: " + ip; }
-        else message = "Could not find the PC automatically. Check that Life OS is open on the PC with sync turned on, then type the address shown there.";
+        else message = "Could not find the PC automatically. Check that Life Craft is open on the PC with sync turned on, then type the address shown there.";
     }
 
     private async Task SaveAndSync()

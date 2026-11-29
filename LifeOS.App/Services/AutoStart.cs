@@ -1,16 +1,16 @@
 namespace LifeOS.App.Services
 {
     /// <summary>
-    /// "Start with Windows": opens Life OS minimized after sign-in.
+    /// "Start with Windows": opens Life Craft minimized after sign-in.
     /// The Store package uses its startup task; the plain build uses a per-user Run entry.
     /// </summary>
     public static class AutoStart
     {
 #if WINDOWS
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string ValueName = "LifeOS";
+        private const string ValueName = "LifeCraft";
         /// <summary>Must match the TaskId in Package.appxmanifest.</summary>
-        private const string TaskId = "LifeOSStartup";
+        private const string TaskId = "LifeCraftStartup";
         public static bool Supported => true;
 
         public static async Task<bool> IsEnabledAsync()

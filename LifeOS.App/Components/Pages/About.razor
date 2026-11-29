@@ -7,7 +7,7 @@
     <div class="db-head">
         <div>
             <div class="db-date">About</div>
-            <h1 class="db-title">Life OS @AppVersion.Text</h1>
+            <h1 class="db-title">Life Craft @AppVersion.Text</h1>
         </div>
         <div class="db-actions">
             @if (UpdateChecker.Supported)
@@ -33,7 +33,10 @@
             <h2 class="db-h2">Your privacy</h2>
             <ul class="db-small about-list">
                 <li>Your data is saved only on your own device. There is no account and no cloud.</li>
-                <li>If you allow it, your install is counted one time. No name or personal details are sent.</li>
+                @if (InstallCounter.Configured)
+                {
+                    <li>If you allow it, your install is counted one time. No name or personal details are sent.</li>
+                }
                 <li>Phone and PC sync runs over your own Wi-Fi, encrypted.</li>
                 <li>The Android app asks GitHub now and then whether a newer version exists.</li>
             </ul>

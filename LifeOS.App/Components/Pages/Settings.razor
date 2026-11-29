@@ -31,7 +31,7 @@
     <div class="db-grid-2">
         <section class="db-card">
             <h2 class="db-h2">Appearance</h2>
-            <p class="db-muted db-small" style="margin:0;">Life OS uses frosted-glass effects. Turn them off if the app feels slow on this PC. Light and dark themes are switched from the top bar.</p>
+            <p class="db-muted db-small" style="margin:0;">Life Craft uses frosted-glass effects. Turn them off if the app feels slow on this PC. Light and dark themes are switched from the top bar.</p>
             <div class="db-small" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;"><span><kbd class="kbd" style="margin:0;">N</kbd> new task</span><span><kbd class="kbd" style="margin:0;">/</kbd> search</span><span><kbd class="kbd" style="margin:0;">Esc</kbd> close a popup</span><span><kbd class="kbd" style="margin:0;">Enter</kbd> save</span></div>
             <div class="lo-form-actions" style="justify-content:flex-start;">
                 <button type="button" class="lo-btn @(reduced ? "lo-btn-primary" : "")" aria-pressed="@(reduced ? "true" : "false")" @onclick="ToggleEffects">@(reduced ? "Glass effects: off" : "Glass effects: on")</button>
@@ -45,7 +45,7 @@
             <div class="db-muted db-small">Size: @FileSizeMb</div>
             @if (LifeOS.App.Services.PackageInfo.IsStorePackage)
             {
-                <div class="lo-flash" role="note">Uninstalling Life OS deletes its data. Export a backup first: backups in your Documents folder stay.</div>
+                <div class="lo-flash" role="note">Uninstalling Life Craft deletes its data. Export a backup first: backups in your Documents folder stay.</div>
             }
             <p class="db-muted db-tiny" style="margin:0;">Your data stays on this device. Back up regularly, especially before uninstalling the app, reinstalling or moving to a new device.</p>
         </section>
@@ -78,7 +78,7 @@
             <div class="lo-field">
                 <label for="importPath" class="lo-label">Restore from a file somewhere else</label>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <input id="importPath" class="lo-input" style="flex:1;min-width:260px;" @bind="importPath" placeholder="Full path to a Life OS backup (.db) file" />
+                    <input id="importPath" class="lo-input" style="flex:1;min-width:260px;" @bind="importPath" placeholder="Full path to a Life Craft backup (.db) file" />
                     <button type="button" class="lo-btn lo-btn-danger" disabled="@(busy || string.IsNullOrWhiteSpace(importPath))" @onclick="() => pendingRestore = importPath">Restore from this file</button>
                 </div>
             </div>
@@ -87,16 +87,19 @@
 
     <div class="db-grid-2">
         <section class="db-card">
-            <h2 class="db-h2">Parts of Life OS</h2>
+            <h2 class="db-h2">Parts of Life Craft</h2>
             <label class="lo-check-label"><input type="checkbox" checked="@prayers" @onchange="e => SetPrayers(e.Value is true)" /> <strong>Daily prayers (namaz) tracking</strong></label>
             <p class="db-muted db-tiny" style="margin:0;">Turn it off to hide prayer ticks, prayer reminders and prayers in your score. Your notes stay, and nothing is deleted.</p>
         </section>
 
         <section class="db-card">
             <h2 class="db-h2">Privacy and about</h2>
-            <label class="lo-check-label"><input type="checkbox" checked="@count" @onchange="e => SetCount(e.Value is true)" /> <strong>Count my install</strong> <span class="db-muted db-small">(sent one time only, no personal details)</span></label>
+            @if (LifeOS.App.Services.InstallCounter.Configured)
+            {
+                <label class="lo-check-label"><input type="checkbox" checked="@count" @onchange="e => SetCount(e.Value is true)" /> <strong>Count my install</strong> <span class="db-muted db-small">(sent one time only, no personal details)</span></label>
+            }
             <div class="lo-chips">
-                <a class="lo-btn lo-btn-sm" href="about">About Life OS</a>
+                <a class="lo-btn lo-btn-sm" href="about">About Life Craft</a>
                 <a class="lo-btn lo-btn-sm" href="@LifeOS.App.Services.AppLinks.Privacy" target="_blank" rel="noopener">Privacy policy</a>
             </div>
         </section>
@@ -173,9 +176,12 @@
 
     private void LoadBackups()
     {
-        backups = Directory.Exists(BackupDir)
-            ? new DirectoryInfo(BackupDir).GetFiles("*.db").OrderByDescending(f => f.LastWriteTime).Take(12).ToList()
-            : new List<FileInfo>();
+        // A test copy with its own backup folder does not look at the real old one.
+        var folders = Environment.GetEnvironmentVariable("LIFEOS_BACKUP_DIR") is { Length: > 0 }
+            ? new[] { BackupDir }
+            : new[] { BackupDir, LifeOS.App.Services.AppPaths.OldBackupDirectory };
+        backups = folders.Where(Directory.Exists).SelectMany(f => new DirectoryInfo(f).GetFiles("*.db"))
+            .OrderByDescending(f => f.LastWriteTime).Take(12).ToList();
     }
 
     /// <summary>Copies a database with SQLite's own backup, which is safe while the app is running.</summary>
@@ -194,7 +200,7 @@
         try
         {
             Directory.CreateDirectory(BackupDir);
-            var dest = Path.Combine(BackupDir, $"lifeos-backup-{DateTime.Now:yyyyMMdd-HHmmss}.db");
+            var dest = Path.Combine(BackupDir, $"lifecraft-backup-{DateTime.Now:yyyyMMdd-HHmmss}.db");
             await Task.Run(() => CopyDatabase(dbPath, dest, fromReadOnly: false));
             message = $"Backup saved: {Path.GetFileName(dest)}";
             Ui.Toast("Backup saved");
@@ -216,7 +222,7 @@
         {
             if (!File.Exists(file)) { error = "That file does not exist."; return; }
 
-            // A valid Life OS backup is a SQLite file that contains the task table.
+            // A valid Life Craft backup is a SQLite file that contains the task table.
             bool valid;
             try
             {
@@ -227,10 +233,10 @@
                 valid = Convert.ToInt32(cmd.ExecuteScalar()) > 0;
             }
             catch { valid = false; }
-            if (!valid) { error = "That file is not a valid Life OS backup."; return; }
+            if (!valid) { error = "That file is not a valid Life Craft backup."; return; }
 
             Directory.CreateDirectory(BackupDir);
-            var safety = Path.Combine(BackupDir, $"lifeos-before-restore-{DateTime.Now:yyyyMMdd-HHmmss}.db");
+            var safety = Path.Combine(BackupDir, $"lifecraft-before-restore-{DateTime.Now:yyyyMMdd-HHmmss}.db");
             await Task.Run(() => CopyDatabase(dbPath, safety, fromReadOnly: false));
             await Task.Run(() => CopyDatabase(file, dbPath, fromReadOnly: true));
 

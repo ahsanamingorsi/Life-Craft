@@ -1,16 +1,11 @@
-# Release steps for Life OS 2.0.0
+# Release steps for Life Craft 2.0.0
 
 Do them in this order. Run the commands in PowerShell, inside the repository folder.
 
-## 1. Install counter (do this before building the release files)
+## 1. Rename the GitHub repository
 
-Follow `counter/README.md`. Then put your address in `LifeOS.App/Services/AppLinks.cs`:
-
-```csharp
-public static readonly string Counter = "https://lifeos-counter.YOUR-NAME.workers.dev";
-```
-
-While it is empty, no install is counted.
+On GitHub open the repository, then **Settings → General → Repository name**, and rename it to `Life-Craft`.
+The links in the app and README already use that name.
 
 ## 2. Microsoft Store account and name
 
@@ -22,7 +17,7 @@ While it is empty, no install is counted.
 ## 3. Privacy page
 
 Push the code to GitHub, then in the repository: **Settings → Pages → Deploy from a branch → main, /docs**.
-Check that https://ahsanamingorsi.github.io/Life-OS/privacy.html opens.
+Check that https://ahsanamingorsi.github.io/Life-Craft/privacy.html opens.
 
 ## 4. Windows package
 
@@ -44,16 +39,17 @@ powershell -ExecutionPolicy Bypass -File tools\Build-Android.ps1
 
 ## 6. Test on your phone
 
-1. **First sync the old app with your PC** (Settings → Sync).
-2. Uninstall the old app, install `publish\release\LifeOS-Android.apk`, sync again.
+1. **First sync the old Life OS app with your PC** (Settings → Sync).
+2. Install `publish\release\LifeCraft-Android.apk`. It appears next to the old app. Restore your backup in Life Craft on the PC, then pair the phone.
 3. Check: name screen, sync, a reminder with the app closed, a reminder after restarting the phone, the timer notification.
+4. Uninstall the old app when your data is there.
 
-If reminders are late on a Samsung phone, set **Settings → Apps → Life OS → Battery → Unrestricted**.
+If reminders are late on a Samsung phone, set **Settings → Apps → Life Craft → Battery → Unrestricted**.
 
 ## 7. Publish
 
 1. **Store:** new submission, upload the `.msix` from `publish\store`, fill the listing from `store/listing.md`, submit.
-2. **GitHub:** create a release with the tag `v2.0.0`, attach `LifeOS-Android.apk` (keep this exact file name),
+2. **GitHub:** create a release with the tag `v2.0.0`, attach `LifeCraft-Android.apk` (keep this exact file name),
    paste `store/release-notes-2.0.0.md`.
 3. After the Store approves the app, add its link in `README.md`.
 

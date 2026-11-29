@@ -70,7 +70,7 @@ public static class ReminderAlarms
     }
 }
 
-[BroadcastReceiver(Name = "com.lifeos.app.ReminderReceiver", Exported = false)]
+[BroadcastReceiver(Name = "com.lifecraft.app.ReminderReceiver", Exported = false)]
 public class ReminderReceiver : BroadcastReceiver
 {
     public override void OnReceive(Context? context, Intent? intent)
@@ -80,7 +80,7 @@ public class ReminderReceiver : BroadcastReceiver
     }
 }
 
-[BroadcastReceiver(Name = "com.lifeos.app.BootReceiver", Exported = false)]
+[BroadcastReceiver(Name = "com.lifecraft.app.BootReceiver", Exported = false)]
 [IntentFilter(new[] { Intent.ActionBootCompleted, Intent.ActionMyPackageReplaced })]
 public class BootReceiver : BroadcastReceiver
 {

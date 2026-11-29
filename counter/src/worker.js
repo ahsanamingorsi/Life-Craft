@@ -1,4 +1,4 @@
-// Life OS install counter (Cloudflare Worker + D1).
+// Life Craft install counter (Cloudflare Worker + D1).
 // Stores one row per device: a hashed device code, the platform, the app version and the date.
 // It never reads or stores names, content or IP addresses.
 

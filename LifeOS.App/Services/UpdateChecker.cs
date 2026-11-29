@@ -12,8 +12,8 @@ namespace LifeOS.App.Services
     /// </summary>
     public sealed class UpdateChecker : IDisposable
     {
-        private const string LatestRelease = "https://api.github.com/repos/ahsanamingorsi/Life-OS/releases/latest";
-        private const string ApkName = "LifeOS-Android.apk";
+        private const string LatestRelease = "https://api.github.com/repos/ahsanamingorsi/Life-Craft/releases/latest";
+        private const string ApkName = "LifeCraft-Android.apk";
         private const string DayKey = "update.day";
         private const string VersionKey = "update.version";
         private const string UrlKey = "update.url";
@@ -27,7 +27,7 @@ namespace LifeOS.App.Services
         {
             _scopes = scopes;
             // GitHub refuses requests without a client name.
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("LifeOS-App");
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("LifeCraft-App");
         }
 
         private static string? TestAddress => Environment.GetEnvironmentVariable("LIFEOS_UPDATE_URL") is { Length: > 0 } url ? url : null;

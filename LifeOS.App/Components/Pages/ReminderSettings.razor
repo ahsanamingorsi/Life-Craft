@@ -13,7 +13,7 @@
     @if (!loaded) { <p class="db-empty">Loading…</p> }
     else
     {
-        <p class="db-muted db-small" style="margin-top:0;">Class, travel and task reminders arrive even when Life OS is closed (they are set for the next 14 days each time you open the app). @(prayers ? "Prayer times and the daily nudges" : "The daily nudges") only arrive while the app is running. Everything works offline.</p>
+        <p class="db-muted db-small" style="margin-top:0;">Class, travel and task reminders arrive even when Life Craft is closed (they are set for the next 14 days each time you open the app). @(prayers ? "Prayer times and the daily nudges" : "The daily nudges") only arrive while the app is running. Everything works offline.</p>
 
         <label class="lo-check-label"><input type="checkbox" checked="@On(ReminderKeys.Master)" @onchange="e => Set(ReminderKeys.Master, (bool)e.Value!)" /> <strong>Turn on reminders</strong></label>
 
@@ -73,7 +73,7 @@
         @if (AutoStart.Supported)
         {
             <hr class="rm-sep" />
-            <label class="lo-check-label"><input type="checkbox" checked="@autostart" @onchange="e => SetAutostart((bool)e.Value!)" /> <strong>Start Life OS with Windows</strong> <span class="db-muted db-small">(opens minimized so reminders work after you sign in)</span></label>
+            <label class="lo-check-label"><input type="checkbox" checked="@autostart" @onchange="e => SetAutostart((bool)e.Value!)" /> <strong>Start Life Craft with Windows</strong> <span class="db-muted db-small">(opens minimized so reminders work after you sign in)</span></label>
         }
     }
 </section>
@@ -120,7 +120,7 @@
 
     private void TestNotification()
     {
-        Notifier.Show("Life OS", "Notifications are working. You will see reminders like this.");
+        Notifier.Show("Life Craft", "Notifications are working. You will see reminders like this.");
         Ui.Toast("Test notification sent");
     }
 
@@ -128,6 +128,6 @@
     {
         autostart = await AutoStart.SetAsync(value);
         Ui.Toast(autostart != value ? "Windows did not allow this. Check Task Manager, Startup apps."
-            : value ? "Life OS will start with Windows" : "Start with Windows turned off");
+            : value ? "Life Craft will start with Windows" : "Start with Windows turned off");
     }
 }

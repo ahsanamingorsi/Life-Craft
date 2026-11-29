@@ -9,12 +9,12 @@
 
   <!-- Before the Store upload, copy Name, Publisher and PublisherDisplayName from
        Partner Center > your app > Product identity. -->
-  <Identity Name="AhsanAminGorsi.LifeOS" Publisher="CN=00000000-0000-0000-0000-000000000000" Version="0.0.0.0" />
+  <Identity Name="AhsanAminGorsi.LifeCraft" Publisher="CN=00000000-0000-0000-0000-000000000000" Version="0.0.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="A422F64E-08FC-43B8-A76A-5B0F5F5351C9" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>Life OS</DisplayName>
+    <DisplayName>Life Craft</DisplayName>
     <PublisherDisplayName>Ahsan Amin Gorsi</PublisherDisplayName>
     <Logo>$placeholder$.png</Logo>
   </Properties>
@@ -42,7 +42,7 @@
       <Extensions>
         <!-- "Start with Windows" in Settings. Off until the user switches it on. -->
         <desktop:Extension Category="windows.startupTask" Executable="LifeOS.App.exe" EntryPoint="Windows.FullTrustApplication">
-          <desktop:StartupTask TaskId="LifeOSStartup" Enabled="false" DisplayName="Life OS" />
+          <desktop:StartupTask TaskId="LifeCraftStartup" Enabled="false" DisplayName="Life Craft" />
         </desktop:Extension>
       </Extensions>
     </Application>

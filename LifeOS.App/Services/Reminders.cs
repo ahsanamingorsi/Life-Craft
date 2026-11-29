@@ -21,7 +21,7 @@ namespace LifeOS.App.Services
     {
         // Unpackaged apps need an AppUserModelID registered for the current user, otherwise Windows drops toasts silently.
         // A test copy (own data folder) gets its own id, so it never touches the real app's reminders.
-        internal static string Aumid => Environment.GetEnvironmentVariable("LIFEOS_DATA_DIR") is { Length: > 0 } ? "LifeOS.App.Test" : "LifeOS.App";
+        internal static string Aumid => Environment.GetEnvironmentVariable("LIFEOS_DATA_DIR") is { Length: > 0 } ? "LifeCraft.App.Test" : "LifeCraft.App";
         private bool _registered;
 
         /// <summary>The Store package has its own app id; the plain build uses the one registered below.</summary>
@@ -36,7 +36,7 @@ namespace LifeOS.App.Services
             try
             {
                 using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\AppUserModelId\" + Aumid);
-                key.SetValue("DisplayName", "Life OS");
+                key.SetValue("DisplayName", "Life Craft");
                 var icon = Path.Combine(AppContext.BaseDirectory, "appicon.ico");
                 if (File.Exists(icon)) key.SetValue("IconUri", icon);
                 _registered = true;
@@ -68,7 +68,7 @@ namespace LifeOS.App.Services
             catch (Exception ex) { Log("Show failed: " + ex); }
         }
     }
-    /// <summary>Windows keeps scheduled toasts and shows them even when Life OS is closed.</summary>
+    /// <summary>Windows keeps scheduled toasts and shows them even when Life Craft is closed.</summary>
     public sealed class WindowsBackgroundReminders : IBackgroundReminders
     {
         private const string Group = "lifeos";
@@ -85,7 +85,7 @@ namespace LifeOS.App.Services
             // so show one without a popup that removes itself.
             if (!_known && reminders.Count > 0)
             {
-                notifier.Show(new Windows.UI.Notifications.ToastNotification(WindowsNotifier.Toast("Life OS", "Reminders are on."))
+                notifier.Show(new Windows.UI.Notifications.ToastNotification(WindowsNotifier.Toast("Life Craft", "Reminders are on."))
                 {
                     SuppressPopup = true,
                     Group = "lifeos-setup",

@@ -1,6 +1,6 @@
-# Life OS install counter
+# Life Craft install counter
 
-A very small service that counts how many devices installed Life OS. One row per device:
+A very small service that counts how many devices installed Life Craft. One row per device:
 a hashed device code, the platform, the app version and the date. No names, content or IP addresses.
 
 | Address | What it does |
@@ -8,6 +8,10 @@ a hashed device code, the platform, the app version and the date. No names, cont
 | `POST /v1/install` | The app calls this one time. The same device is never counted twice. |
 | `GET /v1/stats` | Public totals: `{ "total": 0, "windows": 0, "android": 0 }` |
 | `GET /v1/badge` | Totals in the format of a shields.io badge |
+
+> **Switched off.** The app asks nothing and sends nothing while `AppLinks.Counter` is empty.
+> Windows installs are counted by the Microsoft Store (Partner Center). Before you ever switch this on,
+> describe the count again in `docs/privacy.html`, `README.md` and `store/listing.md`.
 
 ## Test (nothing is downloaded)
 

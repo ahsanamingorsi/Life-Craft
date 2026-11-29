@@ -1,4 +1,6 @@
-# Life OS 2.0.0
+# Life Craft 2.0.0
+
+Life OS is now **Life Craft**.
 
 ## New
 
@@ -12,6 +14,6 @@
 - Daily prayers can be switched off.
 - Android: an "Update available" button.
 
-## Before you update from 1.x
+## Coming from Life OS 1.x
 
-Version 2 is a new Windows package and uses a new Android signing key. Export a backup on Windows, and sync your phone with the PC, **before** uninstalling the old app. See "Moving from version 1.x" in the README.
+Life Craft installs as a new app and starts empty. Export a backup on Windows and sync your phone with the PC first. See "Moving from Life OS 1.x" in the README.

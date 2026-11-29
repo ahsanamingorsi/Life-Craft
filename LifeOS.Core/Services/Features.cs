@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LifeOS.MVC.Services
 {
-    /// <summary>Optional parts of Life OS that the user can switch off. Saved per device.</summary>
+    /// <summary>Optional parts of Life Craft that the user can switch off. Saved per device.</summary>
     public static class Features
     {
         public const string PrayersKey = "mod.prayers";

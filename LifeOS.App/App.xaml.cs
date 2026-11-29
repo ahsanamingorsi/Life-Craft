@@ -9,7 +9,7 @@ public partial class App : Application
 
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
-		var window = new Window(new MainPage()) { Title = "Life OS", MinimumWidth = 360, MinimumHeight = 480 };
+		var window = new Window(new MainPage()) { Title = "Life Craft", MinimumWidth = 360, MinimumHeight = 480 };
 #if WINDOWS
 		// Started by "Start with Windows": open minimized so only reminders are active.
 		if (LifeOS.App.Services.AutoStart.StartedAtSignIn())
@@ -33,8 +33,8 @@ public partial class App : Application
 			timer.Changed += () =>
 			{
 				string title = timer.IsActive
-					? $"{timer.Display}{(string.IsNullOrWhiteSpace(timer.Label) ? "" : " · " + timer.Label)} - Life OS"
-					: "Life OS";
+					? $"{timer.Display}{(string.IsNullOrWhiteSpace(timer.Label) ? "" : " · " + timer.Label)} - Life Craft"
+					: "Life Craft";
 				if (title == lastTitle) return;
 				lastTitle = title;
 				window.Dispatcher.Dispatch(() => window.Title = title);

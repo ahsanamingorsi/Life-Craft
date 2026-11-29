@@ -15,6 +15,10 @@ namespace LifeOS.App.Services
         /// <summary>The hashed code that was sent, so a restored backup on another device is counted again.</summary>
         public const string SentKey = "stats.sent";
 
+        /// <summary>No address, no question: the app only offers the count when it can really send it.</summary>
+        public static bool Configured =>
+            AppLinks.Counter.Length > 0 || Environment.GetEnvironmentVariable("LIFEOS_COUNTER_URL") is { Length: > 0 };
+
         private readonly IServiceScopeFactory _scopes;
         private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
         private readonly SemaphoreSlim _one = new(1, 1);

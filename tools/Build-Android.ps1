@@ -1,8 +1,8 @@
-# Builds the signed Android APK into publish\release\LifeOS-Android.apk.
+# Builds the signed Android APK into publish\release\LifeCraft-Android.apk.
 # It asks for the signing password; the password is not saved and not shown.
 # Usage:  powershell -ExecutionPolicy Bypass -File tools\Build-Android.ps1
 param(
-    [string]$KeyStore = (Join-Path $HOME 'LifeOS-Signing\lifeos-release.keystore'),
+    [string]$KeyStore = (Join-Path $HOME 'LifeCraft-Signing\lifecraft-release.keystore'),
     [string]$JavaHome = 'C:\Program Files\Android\openjdk\jdk-21.0.8',
     [string]$AndroidSdk = (Join-Path $env:LOCALAPPDATA 'Android\Sdk')
 )
@@ -23,7 +23,7 @@ try {
     $arguments = @(
         'publish', (Join-Path $root 'LifeOS.App\LifeOS.App.csproj'), '-f', 'net10.0-android', '-c', 'Release',
         '-o', $work, '-p:AndroidPackageFormats=apk', '-p:AndroidKeyStore=true',
-        "-p:AndroidSigningKeyStore=$KeyStore", '-p:AndroidSigningKeyAlias=lifeos',
+        "-p:AndroidSigningKeyStore=$KeyStore", '-p:AndroidSigningKeyAlias=lifecraft',
         '-p:AndroidSigningStorePass=env:LIFEOS_KEYPASS', '-p:AndroidSigningKeyPass=env:LIFEOS_KEYPASS'
     )
     if (Test-Path $JavaHome) { $arguments += "-p:JavaSdkDirectory=$JavaHome" }
@@ -40,6 +40,6 @@ finally {
 $apk = Get-ChildItem $work -Filter '*-Signed.apk' | Select-Object -First 1
 if (-not $apk) { throw "No signed APK was produced in $work" }
 New-Item -ItemType Directory -Force $release | Out-Null
-$target = Join-Path $release 'LifeOS-Android.apk'
+$target = Join-Path $release 'LifeCraft-Android.apk'
 Copy-Item $apk.FullName $target -Force
 Write-Host "APK ready: $target"

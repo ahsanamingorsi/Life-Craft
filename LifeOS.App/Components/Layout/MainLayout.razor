@@ -32,7 +32,7 @@ else if (userName != null)
         <div class="rail-scrim" @onclick="() => flyOpen = null"></div>
     }
     <nav class="rail" aria-label="Main">
-        <a class="rail-brand" href="" title="Life OS" aria-label="Life OS home"><img src="images/logo.png" alt="" /></a>
+        <a class="rail-brand" href="" title="Life Craft" aria-label="Life Craft home"><img src="images/logo.png" alt="" /></a>
         <div class="rail-items">
             @foreach (var g in RailGroups)
             {
@@ -71,7 +71,7 @@ else if (userName != null)
         <div class="los-nav-brand">
             <img class="los-nav-logo" src="images/logo.png" alt="" aria-hidden="true" />
             <div class="los-nav-brand-text">
-                <div class="los-nav-brand-name">Life OS</div>
+                <div class="los-nav-brand-name">Life Craft</div>
                 <div class="los-nav-brand-tag">Personal workspace</div>
             </div>
         </div>
@@ -111,7 +111,7 @@ else if (userName != null)
                 <form role="search" @onsubmit="Search" @onsubmit:preventDefault>
                     <div class="los-search-wrap">
                         <Icon Name="search" />
-                        <label for="globalSearch" class="lo-visually-hidden">Search Life OS</label>
+                        <label for="globalSearch" class="lo-visually-hidden">Search Life Craft</label>
                         <input id="globalSearch" type="search" class="los-search" placeholder="Search everything  ( / )" autocomplete="off" @bind="searchText" />
                     </div>
                 </form>
@@ -246,7 +246,7 @@ else if (userName != null)
         get
         {
             var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Split('/')[0];
-            return Groups.SelectMany(g => g.Items).FirstOrDefault(i => i.Href == path)?.Text ?? (path == "search" ? "Search" : "Life OS");
+            return Groups.SelectMany(g => g.Items).FirstOrDefault(i => i.Href == path)?.Text ?? (path == "search" ? "Search" : "Life Craft");
         }
     }
 
@@ -260,7 +260,8 @@ else if (userName != null)
         using var scope = Scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await UserProfile.SetNameAsync(db, answer.Name);
-        await SettingsStore.SetAsync(db, UserProfile.CountKey, answer.Count ? "1" : "0");
+        // Only remember an answer to a question that was really asked.
+        if (InstallCounter.Configured) await SettingsStore.SetAsync(db, UserProfile.CountKey, answer.Count ? "1" : "0");
         userName = answer.Name;
         needsGate = false;
         Ui.NotifyDataChanged();
@@ -271,7 +272,7 @@ else if (userName != null)
         using var scope = Scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var name = await UserProfile.GetNameAsync(db);
-        needsGate = name.Length == 0 || await SettingsStore.GetAsync(db, UserProfile.CountKey, "") == "";
+        needsGate = name.Length == 0 || (InstallCounter.Configured && await SettingsStore.GetAsync(db, UserProfile.CountKey, "") == "");
         userName = name;
     }
 

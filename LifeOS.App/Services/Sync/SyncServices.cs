@@ -295,7 +295,7 @@ namespace LifeOS.App.Services.Sync
                     tcp = new TcpClient();
                 }
             }
-            if (!connected) { tcp.Dispose(); throw new TimeoutException("PC not found. Is Life OS open on the PC, and are you on the same Wi-Fi?"); }
+            if (!connected) { tcp.Dispose(); throw new TimeoutException("PC not found. Is Life Craft open on the PC, and are you on the same Wi-Fi?"); }
             var session = new Session { Tcp = tcp, Stream = tcp.GetStream() };
             try { session.Chan = await SyncProtocol.ClientHandshakeAsync(session.Stream, code, ct); }
             catch { session.Dispose(); throw; }

@@ -49,6 +49,7 @@ TestResults/
 *.lifeos-backup
 *.lifeos.json
 LifeOS Backups/
+Life Craft Backups/
 
 # ── Logs ──────────────────────────────────────────────────────
 *.log

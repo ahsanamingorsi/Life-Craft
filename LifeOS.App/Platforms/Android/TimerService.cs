@@ -10,15 +10,15 @@ namespace LifeOS.App;
 /// Keeps the app alive and shows a live notification (running time, pause, stop) while a timer or stopwatch is running,
 /// like any other timer app. It stops as soon as the timer stops.
 /// </summary>
-[Service(Name = "com.lifeos.app.TimerService", Exported = false, ForegroundServiceType = ForegroundService.TypeSpecialUse)]
+[Service(Name = "com.lifecraft.app.TimerService", Exported = false, ForegroundServiceType = ForegroundService.TypeSpecialUse)]
 public class TimerService : Service
 {
     public const string ChannelId = "lifeos_timer";
     private const int NotificationId = 4242;
-    public const string ActionShow = "com.lifeos.app.TIMER_SHOW";
-    public const string ActionPause = "com.lifeos.app.TIMER_PAUSE";
-    public const string ActionResume = "com.lifeos.app.TIMER_RESUME";
-    public const string ActionStop = "com.lifeos.app.TIMER_STOP";
+    public const string ActionShow = "com.lifecraft.app.TIMER_SHOW";
+    public const string ActionPause = "com.lifecraft.app.TIMER_PAUSE";
+    public const string ActionResume = "com.lifecraft.app.TIMER_RESUME";
+    public const string ActionStop = "com.lifecraft.app.TIMER_STOP";
 
     public override IBinder? OnBind(Intent? intent) => null;
 

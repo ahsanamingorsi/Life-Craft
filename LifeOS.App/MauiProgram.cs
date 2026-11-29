@@ -29,7 +29,7 @@ public static class MauiProgram
 		var databasePath = Path.Combine(AppPaths.DataDirectory, SqliteDatabase.FileName);
 		builder.Services.AddDbContext<AppDbContext>(options => SqliteDatabase.Configure(options, databasePath));
 
-		// Shared Life OS logic (same code the website uses).
+		// Shared Life Craft logic (same code the website uses).
 		builder.Services.AddScoped<TaskService>();
 		builder.Services.AddScoped<ProductivityService>();
 		builder.Services.AddScoped<DashboardService>();

@@ -1,7 +1,7 @@
 @implements IDisposable
 @inject LifeOS.App.Services.AppUi Ui
 
-<TaskForm Open="@(kind == "task")" TaskId="id" DefaultGoalId="context" OnClose="Close" OnSaved="Close" />
+<TaskForm Open="@(kind == "task" || kind == "travel-task")" TaskId="id" DefaultGoalId="context" DefaultTravel="@(kind == "travel-task")" OnClose="Close" OnSaved="Close" />
 <GoalForm Open="@(kind == "goal")" GoalId="id" OnClose="Close" OnSaved="Close" />
 <ProjectForm Open="@(kind == "project")" ProjectId="id" OnClose="Close" OnSaved="Close" />
 <StudySessionForm Open="@(kind == "study-session")" SubjectId="id" OnClose="Close" OnSaved="Close" />
@@ -21,6 +21,10 @@
 <ShutdownForm Open="@(kind == "shutdown")" OnClose="Close" OnSaved="Close" />
 <WeeklyReviewForm Open="@(kind == "weekly-review")" OnClose="Close" OnSaved="Close" />
 <HabitForm Open="@(kind == "habit")" HabitId="id" OnClose="Close" OnSaved="Close" />
+<ClassForm Open="@(kind == "class")" ClassId="id" OnClose="Close" OnSaved="Close" />
+<SemesterForm Open="@(kind == "semester")" SemesterId="id" OnClose="Close" OnSaved="Close" />
+<ClassOffForm Open="@(kind == "class-off")" ClassId="id" OnClose="Close" OnSaved="Close" />
+<TravelForm Open="@(kind == "travel")" TravelId="id" OnClose="Close" OnSaved="Close" />
 
 @code {
     private string? kind;

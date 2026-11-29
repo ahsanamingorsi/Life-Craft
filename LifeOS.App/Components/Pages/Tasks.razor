@@ -162,6 +162,7 @@ else
                 .ThenByDescending(r => r.OccursToday && !r.DoneToday && !r.Task.IsCompleted)
                 .ThenBy(r => r.Task.Priority)
                 .ThenBy(r => r.Task.IsRepeated ? r.NextDate : r.Task.DueDate ?? DateTime.MaxValue)
+                .ThenBy(r => r.Task.StartMinutes ?? int.MaxValue)
                 .ThenByDescending(r => r.Task.CompletedAt);
         }
     }
@@ -180,6 +181,8 @@ else
         else if (t.IsCompleted) { meta.Add("Completed " + t.CompletedAt?.ToString("dd MMM")); }
         else if (t.DueDate == null) { meta.Add("No due date"); }
         else { meta.Add((row.IsOverdue ? "Overdue · " : t.DueDate.Value.Date == today ? "Due today · " : "Due ") + t.DueDate.Value.ToString("dd MMM")); }
+        if (t.StartMinutes != null) { meta.Add(TimeText.Range(t.StartMinutes, t.EndMinutes)!); }
+        if (t.IsTravelTask) { meta.Add("Travel task"); }
         if (t.Goal != null) { meta.Add("Goal: " + t.Goal.Goal); }
         if (row.SubjectName != null) { meta.Add("Study: " + row.SubjectName); }
         if (row.JobName != null) { meta.Add("Job: " + row.JobName); }
@@ -247,6 +250,7 @@ else
                 {
                     Id = StudyTaskItems.ToMixedId(s.Id), Title = s.Title, Description = s.Notes, DueDate = s.DueDate, Priority = "B",
                     Repeat = "None", IsCompleted = s.IsCompleted, CompletedAt = s.CompletedAt, CreatedAt = s.CreatedAt,
+                    StartMinutes = s.StartMinutes, EndMinutes = s.EndMinutes, IsTravelTask = s.IsTravelTask,
                 },
                 OccursToday = s.DueDate?.Date == today,
                 IsOverdue = !s.IsCompleted && s.DueDate.HasValue && s.DueDate.Value.Date < today,
@@ -264,6 +268,7 @@ else
                 {
                     Id = MixedTasks.ForJobTask(j.Id), Title = j.Title, Description = j.Notes, DueDate = j.DueDate, Priority = "B",
                     Repeat = "None", IsCompleted = j.IsCompleted, CompletedAt = j.CompletedAt, CreatedAt = j.CreatedAt,
+                    StartMinutes = j.StartMinutes, EndMinutes = j.EndMinutes, IsTravelTask = j.IsTravelTask,
                 },
                 OccursToday = j.DueDate?.Date == today,
                 IsOverdue = !j.IsCompleted && j.DueDate.HasValue && j.DueDate.Value.Date < today,

@@ -145,11 +145,16 @@
         }
     }
 
-    private void OnSourceChanged(ChangeEventArgs e)
+    private async Task OnSourceChanged(ChangeEventArgs e)
     {
         int.TryParse(e.Value?.ToString(), out sourceId);
         var o = options.FirstOrDefault(x => x.Id == sourceId);
         if (o != null && string.IsNullOrWhiteSpace(title)) title = o.Text.Split(" (")[0];
+        // A task that already has a time brings it along.
+        if (sourceId == 0 || start.Length > 0 || end.Length > 0) return;
+        using var scope = ScopedServices.CreateScope();
+        var times = await LifeOS.App.Services.TaskTimes.OfAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), kind, sourceId);
+        start = ToTime(times.Start); end = ToTime(times.End);
     }
 
     private Task Close() => OnClose.InvokeAsync();

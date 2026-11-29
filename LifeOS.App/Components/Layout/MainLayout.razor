@@ -4,7 +4,16 @@
 @inject IJSRuntime JS
 @inject LifeOS.App.Services.FocusTimer Timer
 @inject LifeOS.App.Services.AppUi Ui
+@inject IServiceScopeFactory Scopes
+@using LifeOS.App.Services
+@using LifeOS.MVC.Data
 
+@if (userName == "")
+{
+    <NameGate OnSaved="SaveName" />
+}
+else if (userName != null)
+{
 <a class="lo-skip" href="#main-content">Skip to main content</a>
 
 @if (navOpen)
@@ -166,6 +175,7 @@
 <MiniTimer />
 <FormHost />
 <ToastHost />
+}
 
 @code {
     private record NavItem(string Href, string Text, string Icon);
@@ -174,7 +184,7 @@
 
     private static readonly NavGroup[] Groups =
     {
-        new("Plan", new NavItem[] { new("", "Dashboard", "dashboard"), new("plan", "Daily plan", "calendar"), new("planner", "My day", "clock"), new("tasks", "Tasks", "tasks"), new("projects", "Projects", "projects"), new("studies", "Studies", "studies"), new("jobs", "Jobs", "jobs"), new("skills", "Skills", "skills"), new("habits", "Habits", "flame") }),
+        new("Plan", new NavItem[] { new("", "Dashboard", "dashboard"), new("plan", "Daily plan", "calendar"), new("planner", "My day", "clock"), new("tasks", "Tasks", "tasks"), new("university", "University", "university"), new("travel", "Travel", "travel"), new("projects", "Projects", "projects"), new("studies", "Studies", "studies"), new("jobs", "Jobs", "jobs"), new("skills", "Skills", "skills"), new("habits", "Habits", "flame") }),
         new("Life", new NavItem[] { new("spiritual", "Spiritual", "spiritual"), new("goals", "Goals", "goals"), new("review", "Review", "review") }),
         new("Library", new NavItem[] { new("links", "Links", "links") }),
         new("Insights", new NavItem[] { new("insights", "Insights", "sparkle"), new("analytics", "Analytics", "analytics"), new("settings", "Settings", "settings") }),
@@ -187,9 +197,9 @@
     private static readonly RailGroup[] RailGroups =
     {
         new("Home", "dashboard", new NavItem[] { new("", "Dashboard", "dashboard") }),
-        new("Plan", "calendar", new NavItem[] { new("plan", "Daily plan", "calendar"), new("planner", "My day", "clock"), new("tasks", "Tasks", "tasks") }),
+        new("Plan", "calendar", new NavItem[] { new("plan", "Daily plan", "calendar"), new("planner", "My day", "clock"), new("tasks", "Tasks", "tasks"), new("travel", "Travel", "travel") }),
         new("Work", "jobs", new NavItem[] { new("jobs", "Jobs", "jobs"), new("projects", "Projects", "projects") }),
-        new("Learn", "studies", new NavItem[] { new("studies", "Studies", "studies"), new("skills", "Skills", "skills") }),
+        new("Learn", "studies", new NavItem[] { new("university", "University", "university"), new("studies", "Studies", "studies"), new("skills", "Skills", "skills") }),
         new("Life", "flame", new NavItem[] { new("habits", "Habits", "flame"), new("spiritual", "Spiritual", "spiritual"), new("goals", "Goals", "goals"), new("review", "Review", "review") }),
         new("Insights", "analytics", new NavItem[] { new("insights", "Insights", "sparkle"), new("analytics", "Analytics", "analytics") }),
         new("Links", "links", new NavItem[] { new("links", "Links", "links") }),
@@ -218,6 +228,8 @@
         new("job-task", "jobs", "Job task", "Something to do for a job"),
         new("job-log", "clock", "Job hours", "Log hours for a job"),
         new("plan-item", "calendar", "Plan item", "Add to today's plan"),
+        new("class", "university", "Class", "A weekly university class"),
+        new("travel-task", "travel", "Travel task", "Do it on the way"),
         new("habit", "flame", "Habit", "Something to repeat daily"),
         new("shutdown", "moon", "Evening shutdown", "Close the day calmly"),
     };
@@ -235,6 +247,23 @@
             var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Split('/')[0];
             return Groups.SelectMany(g => g.Items).FirstOrDefault(i => i.Href == path)?.Text ?? (path == "search" ? "Search" : "Life OS");
         }
+    }
+
+    /// <summary>null = still loading, empty = first start.</summary>
+    private string? userName;
+
+    private async Task SaveName(string name)
+    {
+        using var scope = Scopes.CreateScope();
+        await UserProfile.SetNameAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), name);
+        userName = name;
+        Ui.NotifyDataChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using (var scope = Scopes.CreateScope())
+            userName = await UserProfile.GetNameAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
     protected override void OnInitialized()

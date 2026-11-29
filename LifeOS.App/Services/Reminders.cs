@@ -20,7 +20,8 @@ namespace LifeOS.App.Services
     public sealed class WindowsNotifier : INotifier
     {
         // Unpackaged apps need an AppUserModelID registered for the current user, otherwise Windows drops toasts silently.
-        private const string Aumid = "LifeOS.App";
+        // A test copy (own data folder) gets its own id, so it never touches the real app's reminders.
+        internal static string Aumid => Environment.GetEnvironmentVariable("LIFEOS_DATA_DIR") is { Length: > 0 } ? "LifeOS.App.Test" : "LifeOS.App";
         private bool _registered;
 
         public WindowsNotifier()
@@ -42,17 +43,66 @@ namespace LifeOS.App.Services
             catch { }
         }
 
+        internal static Windows.Data.Xml.Dom.XmlDocument Toast(string title, string body)
+        {
+            static string Esc(string s) => System.Security.SecurityElement.Escape(s) ?? "";
+            var xml = new Windows.Data.Xml.Dom.XmlDocument();
+            xml.LoadXml($"<toast><visual><binding template=\"ToastGeneric\"><text>{Esc(title)}</text><text>{Esc(body)}</text></binding></visual></toast>");
+            return xml;
+        }
+
         public void Show(string title, string body)
         {
             if (!_registered) return;
             try
             {
-                static string Esc(string s) => System.Security.SecurityElement.Escape(s) ?? "";
-                var xml = new Windows.Data.Xml.Dom.XmlDocument();
-                xml.LoadXml($"<toast><visual><binding template=\"ToastGeneric\"><text>{Esc(title)}</text><text>{Esc(body)}</text></binding></visual></toast>");
                 Windows.UI.Notifications.ToastNotificationManager.CreateToastNotifier(Aumid)
-                    .Show(new Windows.UI.Notifications.ToastNotification(xml));            }
+                    .Show(new Windows.UI.Notifications.ToastNotification(Toast(title, body)));
+            }
             catch (Exception ex) { Log("Show failed: " + ex); }
+        }
+    }
+    /// <summary>Windows keeps scheduled toasts and shows them even when Life OS is closed.</summary>
+    public sealed class WindowsBackgroundReminders : IBackgroundReminders
+    {
+        private const string Group = "lifeos";
+        private bool _known;
+
+        // The notifier registers the app id first; without that Windows drops the toasts.
+        public WindowsBackgroundReminders(INotifier registered) { }
+
+        public void ReplaceAll(IReadOnlyList<ScheduledReminder> reminders)
+        {
+            var notifier = Windows.UI.Notifications.ToastNotificationManager.CreateToastNotifier(WindowsNotifier.Aumid);
+
+            // Windows silently drops scheduled toasts of an app id that never showed one,
+            // so show one without a popup that removes itself.
+            if (!_known && reminders.Count > 0)
+            {
+                notifier.Show(new Windows.UI.Notifications.ToastNotification(WindowsNotifier.Toast("Life OS", "Reminders are on."))
+                {
+                    SuppressPopup = true,
+                    Group = "lifeos-setup",
+                    Tag = "setup",
+                    ExpirationTime = DateTimeOffset.Now.AddSeconds(5),
+                });
+                _known = true;
+            }
+
+            foreach (var old in notifier.GetScheduledToastNotifications().Where(t => t.Group == Group).ToList())
+                notifier.RemoveFromSchedule(old);
+
+            int number = 0;
+            foreach (var r in reminders)
+            {
+                if (r.At <= DateTime.Now.AddSeconds(2)) continue;
+                var toast = new Windows.UI.Notifications.ScheduledToastNotification(WindowsNotifier.Toast(r.Title, r.Body), new DateTimeOffset(r.At))
+                {
+                    Group = Group,
+                    Tag = (number++).ToString(),
+                };
+                notifier.AddToSchedule(toast);
+            }
         }
     }
 #endif
@@ -61,7 +111,7 @@ namespace LifeOS.App.Services
     public sealed class AndroidNotifier : INotifier
     {
         private const string ChannelId = "lifeos_reminders";
-        private static int _nextId = 1000;
+        private static int _nextId = 10000 + (int)(DateTimeOffset.Now.ToUnixTimeSeconds() % 1_000_000);
 
         public void Show(string title, string body)
         {
@@ -170,22 +220,29 @@ namespace LifeOS.App.Services
         public static string TimeKey(string item) => "time." + item;
         public const string PrayerOn = "rem.on.prayer";
         public const string BlockOn = "rem.on.block";
+        public const string ClassOn = "rem.on.class";
+        public const string TravelOn = "rem.on.travel";
+        /// <summary>Minutes before the start of a class, trip or task.</summary>
+        public const string Lead = "rem.lead";
+        public const int DefaultLead = 10;
     }
 
     /// <summary>
-    /// Checks every 30 seconds whether a reminder is due and shows it once.
-    /// Works while the app is running (a minimized window is fine).
+    /// Checks every 30 seconds whether a reminder is due and shows it once (works while the app is running).
+    /// Class, travel and task reminders are handed to the system by <see cref="ReminderScheduler"/> instead.
     /// </summary>
     public sealed class ReminderService : IDisposable
     {
         private readonly IServiceScopeFactory _scopes;
         private readonly INotifier _notifier;
+        private readonly ReminderScheduler _scheduler;
         private readonly HashSet<string> _fired = new();
         private System.Threading.Timer? _timer;
         private int _busy;
 
-        public ReminderService(IServiceScopeFactory scopes, INotifier notifier)
+        public ReminderService(IServiceScopeFactory scopes, INotifier notifier, ReminderScheduler scheduler)
         {
+            _scheduler = scheduler;
             _scopes = scopes;
             _notifier = notifier;
         }
@@ -209,6 +266,7 @@ namespace LifeOS.App.Services
             if (Interlocked.Exchange(ref _busy, 1) == 1) return;
             try
             {
+                await _scheduler.RefreshAsync();
                 using var scope = _scopes.CreateScope();
                 var sp = scope.ServiceProvider;
                 var db = sp.GetRequiredService<AppDbContext>();
@@ -232,15 +290,6 @@ namespace LifeOS.App.Services
                         bool done = entry != null && entry.Prayers[i];
                         if (!done && Once("prayer" + name)) _notifier.Show("Prayer time", $"It is time for {name}.");
                     }
-                }
-
-                // Time blocks: 5 minutes before they start
-                if (On(ReminderKeys.BlockOn))
-                {
-                    int nowMin = (int)now.TotalMinutes;
-                    var blocks = await db.PlanItems.AsNoTracking().Where(p => p.Date == today && !p.IsDone && p.StartMinutes != null).ToListAsync();
-                    foreach (var b in blocks.Where(b => b.StartMinutes! - nowMin is >= 0 and <= 5))
-                        if (Once("block" + b.Id)) _notifier.Show("Starting soon", $"{b.Title} at {PlanService.TimeText(b.StartMinutes!.Value)}");
                 }
 
                 // Daily nudges

@@ -1,0 +1,21 @@
+@using LifeOS.MVC.Services
+@* Weekday chips bound to a bit mask (Monday = 1 ... Sunday = 64). *@
+<fieldset class="lo-field">
+    <legend class="lo-label">@Label</legend>
+    <div class="lo-days">
+        @foreach (var w in TaskService.WeekDays)
+        {
+            var bit = w.Bit;
+            <label class="lo-day">
+                <input type="checkbox" checked="@((Mask & bit) != 0)" @onchange="e => MaskChanged.InvokeAsync(e.Value is true ? Mask | bit : Mask & ~bit)" />
+                <span title="@w.Long">@w.Short</span>
+            </label>
+        }
+    </div>
+</fieldset>
+
+@code {
+    [Parameter] public string Label { get; set; } = "Days";
+    [Parameter] public int Mask { get; set; }
+    [Parameter] public EventCallback<int> MaskChanged { get; set; }
+}

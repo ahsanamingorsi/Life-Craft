@@ -17,6 +17,17 @@
     @if (message != null) { <div class="lo-flash" role="status">@message</div> }
     @if (error != null) { <div class="lo-flash lo-flash-error" role="alert">@error</div> }
 
+    <section class="db-card">
+        <h2 class="db-h2">Your name</h2>
+        <div class="lo-field">
+            <label for="set-name" class="lo-label">Used in the greeting on this device</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input id="set-name" class="lo-input" style="flex:1;min-width:200px;" maxlength="@LifeOS.App.Services.UserProfile.MaxLength" @bind="userName" @bind:event="oninput" />
+                <button type="button" class="lo-btn lo-btn-primary" disabled="@(string.IsNullOrWhiteSpace(userName))" @onclick="SaveName">Save name</button>
+            </div>
+        </div>
+    </section>
+
     <div class="db-grid-2">
         <section class="db-card">
             <h2 class="db-h2">Appearance</h2>
@@ -105,7 +116,22 @@
 
     private string FileSizeMb => File.Exists(dbPath) ? $"{new FileInfo(dbPath).Length / 1024.0 / 1024.0:0.##} MB (plus recent changes not yet merged into the file)" : "not created yet";
 
-    protected override void OnInitialized() => LoadBackups();
+    private string userName = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        LoadBackups();
+        using var scope = ScopedServices.CreateScope();
+        userName = await LifeOS.App.Services.UserProfile.GetNameAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    private async Task SaveName()
+    {
+        using var scope = ScopedServices.CreateScope();
+        await LifeOS.App.Services.UserProfile.SetNameAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), userName);
+        userName = userName.Trim();
+        Ui.Toast("Name saved");
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

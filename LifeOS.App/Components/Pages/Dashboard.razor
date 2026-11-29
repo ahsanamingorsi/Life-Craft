@@ -19,7 +19,7 @@ else
         <div class="db-head">
             <div>
                 <div class="db-date">@vm.Today.ToString("dddd, d MMMM")@if (points != null) { <a class="db-pill" href="insights" style="margin-left:8px;" title="Points and levels">Level @points.Level · @points.Points pts</a> }</div>
-                <h1 class="db-title">@vm.Greeting. Here is your day.</h1>
+                <h1 class="db-title">@vm.Greeting@(userName.Length > 0 ? ", " + userName : ""). Here is your day.</h1>
             </div>
             <div class="db-actions">
                 <button type="button" class="lo-btn" @onclick='() => Ui.Open("study-session")'><Icon Name="studies" /> Log study</button>
@@ -163,6 +163,18 @@ else
                 <span class="db-muted db-small">@focusToday min focused</span>
                 <a class="db-link" href="plan">Open daily plan</a>
             </div>
+            @{
+                int nowMin = LifeOS.App.Services.PlanService.NowMinutes();
+                var nowItem = timeline?.Open.FirstOrDefault(i => i.Start <= nowMin && i.End > nowMin);
+                var nextItem = timeline?.Open.FirstOrDefault(i => i.Start > nowMin);
+            }
+            @if (nowItem != null || nextItem != null)
+            {
+                <div class="pl-nownext">
+                    @if (nowItem != null) { <span class="db-badge high">Now</span> <strong>@nowItem.Title</strong> <span class="db-muted db-small">@TimeText.Range(nowItem.Start, nowItem.End)</span> }
+                    @if (nextItem != null) { <span class="db-badge">Next</span> <span>@nextItem.Title</span> <span class="db-muted db-small">@TimeText.Of(nextItem.Start)</span> }
+                </div>
+            }
             @if (!todayPlan.Any())
             {
                 <div class="pl-prompt">
@@ -175,16 +187,6 @@ else
             }
             else
             {
-                int nowMin = LifeOS.App.Services.PlanService.NowMinutes();
-                var nowItem = todayPlan.FirstOrDefault(p => !p.IsDone && p.StartMinutes != null && p.StartMinutes <= nowMin && (p.EndMinutes ?? p.StartMinutes + 30) > nowMin);
-                var nextItem = todayPlan.Where(p => !p.IsDone && p.StartMinutes != null && p.StartMinutes > nowMin).OrderBy(p => p.StartMinutes).FirstOrDefault();
-                if (nowItem != null || nextItem != null)
-                {
-                    <div class="pl-nownext">
-                        @if (nowItem != null) { <span class="db-badge high">Now</span> <strong>@nowItem.Title</strong> <span class="db-muted db-small">@LifeOS.App.Services.PlanService.RangeText(nowItem)</span> }
-                        @if (nextItem != null) { <span class="db-badge">Next</span> <span>@nextItem.Title</span> <span class="db-muted db-small">@LifeOS.App.Services.PlanService.TimeText(nextItem.StartMinutes!.Value)</span> }
-                    </div>
-                }
                 <div class="db-task-list">
                     @foreach (var p in todayPlan.OrderByDescending(p => p.IsMit).ThenBy(p => p.IsDone).ThenBy(p => p.StartMinutes ?? 9999).Take(5))
                     {
@@ -387,6 +389,8 @@ else
     private record Step(string Title, string Hint, bool Done, string? Kind, string? Href);
 
     private DashboardViewModel? vm;
+    private string userName = "";
+    private DayTimeline? timeline;
     private List<PlanItem> todayPlan = new();
     private int focusToday;
     private List<Habit> todayHabits = new();
@@ -519,6 +523,8 @@ else
 
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var planDay = DateTime.Today;
+        userName = await LifeOS.App.Services.UserProfile.GetNameAsync(db);
+        timeline = await TimelineService.BuildAsync(db, planDay);
         todayPlan = await db.PlanItems.AsNoTracking().Where(p => p.Date == planDay).ToListAsync();
         var planNext = planDay.AddDays(1);
         points = await LifeOS.App.Services.Points.ComputeAsync(db);
@@ -538,7 +544,7 @@ else
             {
                 Id = LifeOS.App.Services.StudyTaskItems.ToMixedId(s.Id), Title = s.Title, IsCompleted = s.IsCompleted, IsOverdue = overdue,
                 Priority = "B", Repeat = "None",
-                Meta = $"Study: {s.StudySubject?.Name} · " + (overdue ? "Overdue · " : "Due today · ") + s.DueDate!.Value.ToString("dd MMM"),
+                Meta = $"Study: {s.StudySubject?.Name} · " + (overdue ? "Overdue · " : "Due today · ") + s.DueDate!.Value.ToString("dd MMM") + (s.StartMinutes == null ? "" : " · " + TimeText.Range(s.StartMinutes, s.EndMinutes)),
             });
             if (s.DueDate.Value.Date == todayDate) { vm.TasksDueToday++; if (s.IsCompleted) vm.TasksDoneToday++; }
         }
@@ -551,7 +557,7 @@ else
             {
                 Id = LifeOS.App.Services.MixedTasks.ForJobTask(j.Id), Title = j.Title, IsCompleted = j.IsCompleted, IsOverdue = overdue,
                 Priority = "B", Repeat = "None",
-                Meta = $"Job: {j.Job?.Name} · " + (overdue ? "Overdue · " : "Due today · ") + j.DueDate!.Value.ToString("dd MMM"),
+                Meta = $"Job: {j.Job?.Name} · " + (overdue ? "Overdue · " : "Due today · ") + j.DueDate!.Value.ToString("dd MMM") + (j.StartMinutes == null ? "" : " · " + TimeText.Range(j.StartMinutes, j.EndMinutes)),
             });
             if (j.DueDate.Value.Date == todayDate) { vm.TasksDueToday++; if (j.IsCompleted) vm.TasksDoneToday++; }
         }

@@ -38,15 +38,19 @@ public static class MauiProgram
 		builder.Services.AddSingleton<FocusTimer>();
 		builder.Services.AddSingleton<AppUi>();
 
-		// Reminders (system notifications while the app is running).
+		// Reminders (system notifications).
 #if WINDOWS
 		builder.Services.AddSingleton<INotifier, WindowsNotifier>();
+		builder.Services.AddSingleton<IBackgroundReminders, WindowsBackgroundReminders>();
 #elif ANDROID
 		builder.Services.AddSingleton<INotifier, AndroidNotifier>();
+		builder.Services.AddSingleton<IBackgroundReminders, AndroidBackgroundReminders>();
 		builder.Services.AddSingleton<ITimerOngoing, AndroidTimerOngoing>();
 #else
 		builder.Services.AddSingleton<INotifier, NullNotifier>();
+		builder.Services.AddSingleton<IBackgroundReminders, NullBackgroundReminders>();
 #endif
+		builder.Services.AddSingleton<ReminderScheduler>();
 		builder.Services.AddSingleton<ReminderService>();
 
 		// Phone <-> PC sync over Wi-Fi.

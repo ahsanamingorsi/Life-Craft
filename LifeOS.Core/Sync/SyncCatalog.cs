@@ -25,6 +25,7 @@ namespace LifeOS.MVC.Sync
             typeof(PersonalTask), typeof(TaskCompletion), typeof(ProjectTask), typeof(StudyTask), typeof(StudySession),
             typeof(StudyNote), typeof(TechSkillLog), typeof(HabitLog), typeof(SpiritualEntry), typeof(ReviewEntry),
             typeof(WebLink), typeof(DayReflection), typeof(PlanItem), typeof(FocusSession),
+            typeof(Semester), typeof(ClassSlot), typeof(ClassOff), typeof(TravelBlock),
         };
 
         private static readonly HashSet<Type> Set = new(Ordered);

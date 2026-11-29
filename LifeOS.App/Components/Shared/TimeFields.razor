@@ -1,0 +1,27 @@
+@* Optional start / end time and the "travel task" switch, used by every task form. *@
+<div class="lo-form-grid">
+    <div class="lo-field">
+        <label for="@(Prefix + "-start")" class="lo-label">Start time <span class="db-muted">(optional)</span></label>
+        <input id="@(Prefix + "-start")" type="time" class="lo-input" value="@ToText(Start)" @onchange="e => StartChanged.InvokeAsync(Parse(e.Value))" />
+    </div>
+    <div class="lo-field">
+        <label for="@(Prefix + "-end")" class="lo-label">End time <span class="db-muted">(optional)</span></label>
+        <input id="@(Prefix + "-end")" type="time" class="lo-input" value="@ToText(End)" @onchange="e => EndChanged.InvokeAsync(Parse(e.Value))" />
+    </div>
+</div>
+<label class="lo-check-label"><input type="checkbox" checked="@Travel" @onchange="e => TravelChanged.InvokeAsync(e.Value is true)" /> Travel task <span class="db-muted db-small">(do it while travelling)</span></label>
+
+@code {
+    [Parameter, EditorRequired] public string Prefix { get; set; } = "";
+    [Parameter] public int? Start { get; set; }
+    [Parameter] public EventCallback<int?> StartChanged { get; set; }
+    [Parameter] public int? End { get; set; }
+    [Parameter] public EventCallback<int?> EndChanged { get; set; }
+    [Parameter] public bool Travel { get; set; }
+    [Parameter] public EventCallback<bool> TravelChanged { get; set; }
+
+    public static string ToText(int? minutes) => minutes == null ? "" : $"{minutes / 60:00}:{minutes % 60:00}";
+
+    public static int? Parse(object? value) =>
+        value is string s && TimeSpan.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, out var t) ? (int)t.TotalMinutes : null;
+}

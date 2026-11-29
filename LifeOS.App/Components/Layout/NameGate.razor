@@ -1,0 +1,41 @@
+@using LifeOS.App.Services
+@* First start: the app asks for a name once, then greets with it. *@
+<main class="ng">
+    <form class="ng-card" @onsubmit="Save" @onsubmit:preventDefault>
+        <img src="images/logo.png" alt="" />
+        <h1>Welcome to Life OS</h1>
+        <p>What should we call you? Your name stays on this device only.</p>
+        <div class="lo-field">
+            <label for="ng-name" class="lo-label">Your name <span aria-hidden="true">*</span></label>
+            <input id="ng-name" @ref="input" class="lo-input" maxlength="@UserProfile.MaxLength" autocomplete="given-name" @bind="name" @bind:event="oninput"
+                   aria-describedby="@(error == null ? null : "ng-error")" />
+        </div>
+        @if (error != null) { <div id="ng-error" class="lo-flash lo-flash-error" role="alert">@error</div> }
+        <button type="submit" class="lo-btn lo-btn-primary" disabled="@busy">Start using Life OS</button>
+    </form>
+</main>
+
+@code {
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+
+    private ElementReference input;
+    private string name = "";
+    private string? error;
+    private bool busy;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { await input.FocusAsync(); }
+        catch (Exception) { /* focus is only a convenience */ }
+    }
+
+    private async Task Save()
+    {
+        var value = name.Trim();
+        if (value.Length == 0) { error = "Enter your name to continue."; return; }
+        busy = true;
+        try { await OnSaved.InvokeAsync(value); }
+        finally { busy = false; }
+    }
+}

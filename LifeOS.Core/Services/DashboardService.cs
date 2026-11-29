@@ -69,6 +69,7 @@ namespace LifeOS.MVC.Services
                     {
                         d.IsOverdue ? "Overdue · " + d.Task.DueDate!.Value.ToString("dd MMM")
                             : d.Task.IsRepeated ? TaskService.RepeatText(d.Task) : "Due today",
+                        TimeText.Range(d.Task.StartMinutes, d.Task.EndMinutes),
                         d.Task.IsRepeated && d.Streak > 0 ? $"{d.Streak} streak" : null,
                         d.Task.Goal != null ? "Goal: " + d.Task.Goal.Goal : null,
                     }.Where(s => !string.IsNullOrEmpty(s))),

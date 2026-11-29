@@ -73,7 +73,7 @@ else
                             </div>
                             @if (!string.IsNullOrWhiteSpace(t.Description)) { <p class="db-muted db-tiny" style="margin:0;">@t.Description</p> }
                             <div class="lo-chips db-tiny">
-                                @if (t.DueDate.HasValue) { <span class="@(overdue ? "db-neg" : "db-muted")">@(overdue ? "Overdue · " : "Due ")@t.DueDate.Value.ToString("d MMM")</span> }
+                                @if (t.DueDate.HasValue) { <span class="@(overdue ? "db-neg" : "db-muted")">@(overdue ? "Overdue · " : "Due ")@t.DueDate.Value.ToString("d MMM")@(t.StartMinutes == null ? "" : " · " + LifeOS.MVC.Services.TimeText.Range(t.StartMinutes, t.EndMinutes))</span> }
                                 @if (t.EstimatedMinutes > 0) { <span class="db-muted">~@Minutes(t.EstimatedMinutes.Value) planned</span> }
                                 @if (t.ActualMinutes > 0) { <span class="db-muted">@Minutes(t.ActualMinutes.Value) logged</span> }
                             </div>

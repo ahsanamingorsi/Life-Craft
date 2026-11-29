@@ -15,6 +15,7 @@
         else
         {
             <div class="lo-form">
+                <TimeFields Prefix="jt" @bind-Start="task.StartMinutes" @bind-End="task.EndMinutes" @bind-Travel="task.IsTravelTask" />
                 <div class="lo-field">
                     <label for="jt-job" class="lo-label">Job <span aria-hidden="true">*</span></label>
                     <select id="jt-job" class="lo-select" value="@jobId" @onchange="SetJob">
@@ -72,7 +73,7 @@
         if (TaskId != 0)
         {
             var t = await db.JobTasks.AsNoTracking().FirstOrDefaultAsync(x => x.Id == TaskId);
-            if (t != null) { jobId = t.JobId; task = new JobTask { Id = t.Id, JobId = t.JobId, Title = t.Title, Notes = t.Notes, DueDate = t.DueDate }; }
+            if (t != null) { jobId = t.JobId; task = new JobTask { Id = t.Id, JobId = t.JobId, Title = t.Title, Notes = t.Notes, DueDate = t.DueDate, StartMinutes = t.StartMinutes, EndMinutes = t.EndMinutes, IsTravelTask = t.IsTravelTask }; }
         }
         jobs = await db.Jobs.AsNoTracking().Where(j => j.Status != "Ended" || j.Id == jobId).OrderBy(j => j.Name).ToListAsync();
         if (!jobs.Any(j => j.Id == jobId)) jobId = jobs.FirstOrDefault()?.Id ?? 0;
@@ -87,6 +88,8 @@
         task.Title = (task.Title ?? "").Trim();
         if (jobId == 0) { error = "Choose a job."; return; }
         if (task.Title.Length == 0) { error = "Enter a task name."; return; }
+        error = LifeOS.MVC.Services.TimeText.Validate(task.StartMinutes, task.EndMinutes, task.DueDate);
+        if (error != null) return;
         busy = true;
         try
         {
@@ -105,7 +108,7 @@
                 var row = await db.JobTasks.FindAsync(task.Id);
                 if (row == null) { error = "This task no longer exists."; return; }
                 oldJobId = row.JobId;
-                row.Title = task.Title; row.Notes = task.Notes; row.DueDate = task.DueDate; row.JobId = jobId;
+                row.Title = task.Title; row.Notes = task.Notes; row.DueDate = task.DueDate; row.StartMinutes = task.StartMinutes; row.EndMinutes = task.EndMinutes; row.IsTravelTask = task.IsTravelTask; row.JobId = jobId;
             }
             await db.SaveChangesAsync();
             await JobProgress.RecalculateAsync(db, jobId);

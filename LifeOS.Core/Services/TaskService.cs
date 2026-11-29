@@ -136,6 +136,7 @@ namespace LifeOS.MVC.Services
             return list
                 .OrderBy(x => x.IsDone)
                 .ThenByDescending(x => x.IsOverdue)
+                .ThenBy(x => x.Task.StartMinutes ?? int.MaxValue)
                 .ThenBy(x => x.Task.Priority)
                 .ThenBy(x => x.Task.Title)
                 .ToList();

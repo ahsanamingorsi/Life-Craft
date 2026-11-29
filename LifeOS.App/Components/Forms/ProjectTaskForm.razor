@@ -38,6 +38,7 @@
                     </div>
                 }
             </div>
+            <TimeFields Prefix="ptf" @bind-Start="task.StartMinutes" @bind-End="task.EndMinutes" @bind-Travel="task.IsTravelTask" />
             <div class="lo-field">
                 <label for="ptf-desc" class="lo-label">Description <span class="db-muted">(optional)</span></label>
                 <textarea id="ptf-desc" class="lo-input lo-textarea" maxlength="500" @bind="task.Description"></textarea>
@@ -93,6 +94,7 @@
                 {
                     Id = t.Id, ProjectId = t.ProjectId, Title = t.Title, Description = t.Description, Priority = t.Priority,
                     DueDate = t.DueDate, EstimatedMinutes = t.EstimatedMinutes, ActualMinutes = t.ActualMinutes, Notes = t.Notes,
+                    StartMinutes = t.StartMinutes, EndMinutes = t.EndMinutes, IsTravelTask = t.IsTravelTask,
                 };
             }
         }
@@ -109,6 +111,9 @@
         task.Title = (task.Title ?? "").Trim();
         if (task.Title.Length == 0) { error = "Enter a task title."; return; }
         if (task.EstimatedMinutes is < 0 or > 100000 || task.ActualMinutes is < 0 or > 100000) { error = "Minutes must be between 0 and 100000."; return; }
+
+        error = TimeText.Validate(task.StartMinutes, task.EndMinutes, task.DueDate);
+        if (error != null) return;
 
         busy = true;
         try
@@ -135,6 +140,7 @@
                 if (row == null) { error = "This task no longer exists."; return; }
                 row.Title = task.Title; row.Description = task.Description; row.Priority = task.Priority; row.DueDate = task.DueDate;
                 row.EstimatedMinutes = task.EstimatedMinutes; row.ActualMinutes = task.ActualMinutes; row.Notes = task.Notes;
+                row.StartMinutes = task.StartMinutes; row.EndMinutes = task.EndMinutes; row.IsTravelTask = task.IsTravelTask;
                 await db.SaveChangesAsync();
                 await productivity.LogActivityAsync("ProjectTask", row.Id, "Updated", $"Task '{row.Title}' updated");
                 message = $"Task '{row.Title}' updated";

@@ -203,3 +203,40 @@
 #blazor-error-ui .reload { color: #fff; font-weight: 700; text-decoration: underline; }
 #blazor-error-ui .dismiss { margin-left: auto; cursor: pointer; font-size: 20px; line-height: 1; padding: 0 6px; }
 .db3 { align-items: stretch; }
+/* ── 4. Timeline, university and the first-run name screen ────────── */
+.tl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tl-item { --tl: var(--lo-primary); display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--g-inner); border-left: 3px solid var(--tl); }
+.tl-item.k-class { --tl: #a78bfa; }
+.tl-item.k-travel { --tl: #fb923c; }
+.tl-item.is-done { opacity: .6; }
+.tl-item.is-done .db-task-title, .tl-item.is-off .db-task-title { text-decoration: line-through; }
+.tl-item.is-off { opacity: .6; border-left-style: dashed; }
+.tl-item.is-now { box-shadow: 0 0 0 1.5px var(--lo-primary); }
+.tl-time { display: flex; flex-direction: column; min-width: 68px; font-size: 12px; line-height: 1.45; }
+.tl-time span { color: var(--lo-text-2); }
+.tl-ico { display: grid; place-items: center; width: 26px; height: 26px; flex: none; color: var(--tl); }
+.tl-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-self: center; }
+.tl-free { font-size: 12px; color: var(--lo-text-2); padding: 2px 12px 2px 95px; }
+.tl-clash { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--lo-warn-text); }
+.tl-clash .app-icon { width: 14px; height: 14px; flex: none; }
+.tl-travel { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tl-travel li { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 13px; overflow-wrap: anywhere; }
+.tl-holiday { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--lo-warn-bg); color: var(--lo-warn-text); font-size: 13px; font-weight: 600; }
+.uni-today { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex-direction: row !important; }
+.uni-today .db-link { margin-left: auto; }
+@media (max-width: 640px) {
+    .tl-item { flex-wrap: wrap; }
+    .tl-item .db-task-body { flex: 1 1 0; }
+    .tl-actions { width: 100%; }
+    .tl-actions .lo-btn { min-height: 40px; }
+    .tl-free { padding-left: 12px; }
+}
+
+.ng { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.ng-card { width: min(100%, 420px); display: flex; flex-direction: column; gap: 14px; text-align: center; padding: 32px 28px; border-radius: 24px; background: var(--card-v3); border: 1px solid var(--card-line); color: var(--lo-text); }
+.ng-card img { width: 84px; height: 84px; object-fit: contain; align-self: center; }
+.ng-card h1 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+.ng-card p { margin: 0; color: var(--lo-text-2); font-size: 14px; }
+.ng-card .lo-field { text-align: left; }
+.ng-card .lo-input { min-height: 48px; font-size: 16px; }
+.ng-card .lo-btn { min-height: 48px; justify-content: center; }

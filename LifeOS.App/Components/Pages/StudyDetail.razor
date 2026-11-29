@@ -82,7 +82,7 @@ else
                             <button type="button" class="db-check @(t.IsCompleted ? "done" : "")" aria-label="@(t.IsCompleted ? "Mark as not done" : "Mark as done"): @t.Title" @onclick="() => ToggleTask(t.Id)">@if (t.IsCompleted) { <Icon Name="tick" /> }</button>
                             <div class="db-task-body">
                                 <div class="db-task-title">@t.Title</div>
-                                @if (t.DueDate.HasValue) { <div class="db-task-meta">Due @t.DueDate.Value.ToString("dd MMM")</div> }
+                                @if (t.DueDate.HasValue) { <div class="db-task-meta">Due @t.DueDate.Value.ToString("dd MMM")@(t.StartMinutes == null ? "" : " · " + LifeOS.MVC.Services.TimeText.Range(t.StartMinutes, t.EndMinutes))</div> }
                             </div>
                             <button type="button" class="lo-btn lo-btn-sm" @onclick='() => Ui.Open("study-task-edit", t.Id)'>Edit</button>
                             <button type="button" class="lo-btn lo-btn-sm lo-btn-danger" @onclick="() => pendingTask = t">Delete</button>

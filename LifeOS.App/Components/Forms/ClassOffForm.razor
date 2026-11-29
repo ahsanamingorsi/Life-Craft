@@ -1,0 +1,108 @@
+@inherits OwningComponentBase
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Models
+@using LifeOS.MVC.Services
+@using Microsoft.EntityFrameworkCore
+@inject LifeOS.App.Services.AppUi Ui
+
+<GlassModal Open="Open" Title="Class off" Subtitle="Cancel one class, or mark a holiday." Size="sm" OnClose="Close">
+    <ChildContent>
+        @if (error != null) { <div class="lo-flash lo-flash-error" role="alert">@error</div> }
+        <div class="lo-form">
+            <div class="lo-field">
+                <label for="off-class" class="lo-label">What is off?</label>
+                <select id="off-class" class="lo-select" value="@classId" @onchange="SetClass">
+                    <option value="0">Holiday (all classes)</option>
+                    @foreach (var c in classes) { <option value="@c.Id">@c.Title (@Days(c))</option> }
+                </select>
+            </div>
+            <div class="lo-field">
+                <label for="off-date" class="lo-label">Date</label>
+                <input id="off-date" type="date" class="lo-input" value="@date.ToString("yyyy-MM-dd")" @onchange="SetDate" />
+            </div>
+            <div class="lo-field">
+                <label for="off-note" class="lo-label">Note <span class="db-muted">(optional)</span></label>
+                <input id="off-note" class="lo-input" @bind="note" maxlength="200" placeholder="e.g. Teacher on leave" />
+            </div>
+        </div>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="lo-btn" @onclick="Close" disabled="@busy">Cancel</button>
+        <button type="button" class="lo-btn lo-btn-primary" @onclick="Save" disabled="@busy">Save</button>
+    </Footer>
+</GlassModal>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    /// <summary>The class to cancel; 0 = holiday.</summary>
+    [Parameter] public int ClassId { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private bool wasOpen, busy;
+    private string? error, note;
+    private int classId;
+    private DateTime date = DateTime.Today;
+    private List<ClassSlot> classes = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Open && !wasOpen) await LoadAsync();
+        wasOpen = Open;
+    }
+
+    private async Task LoadAsync()
+    {
+        error = null; note = null; classId = ClassId;
+        using var scope = ScopedServices.CreateScope();
+        classes = await scope.ServiceProvider.GetRequiredService<AppDbContext>().ClassSlots.AsNoTracking().OrderBy(c => c.Title).ToListAsync();
+        date = NextDate(classId);
+    }
+
+    /// <summary>The next day the chosen class takes place (today for a holiday).</summary>
+    private DateTime NextDate(int id)
+    {
+        var c = classes.FirstOrDefault(x => x.Id == id);
+        if (c == null) return DateTime.Today;
+        for (var d = DateTime.Today; d < DateTime.Today.AddDays(7); d = d.AddDays(1))
+            if (TimelineService.OnWeekday(c.DaysMask, d)) return d;
+        return DateTime.Today;
+    }
+
+    private static string Days(ClassSlot c) =>
+        string.Join(", ", TaskService.WeekDays.Where(w => (c.DaysMask & w.Bit) != 0).Select(w => w.Short)) + " " + TimeText.Of(c.StartMinutes);
+
+    private void SetClass(ChangeEventArgs e)
+    {
+        classId = int.TryParse(e.Value as string, out var id) ? id : 0;
+        date = NextDate(classId);
+    }
+
+    private void SetDate(ChangeEventArgs e)
+    {
+        if (DateTime.TryParse(e.Value as string, out var d)) date = d;
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private async Task Save()
+    {
+        var c = classes.FirstOrDefault(x => x.Id == classId);
+        if (c != null && !TimelineService.OnWeekday(c.DaysMask, date)) { error = $"This class does not take place on a {date:dddd}."; return; }
+        busy = true;
+        try
+        {
+            using var scope = ScopedServices.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            int? slot = c?.Id;
+            var day = date.Date;
+            if (await db.ClassOffs.AnyAsync(o => o.Date == day && o.ClassSlotId == slot)) { error = "That is already marked off."; return; }
+            db.ClassOffs.Add(new ClassOff { Date = day, ClassSlotId = slot, Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim() });
+            await db.SaveChangesAsync();
+            Ui.Toast(slot == null ? "Holiday added" : "Class cancelled for that day");
+            Ui.NotifyDataChanged();
+            await OnSaved.InvokeAsync();
+        }
+        finally { busy = false; }
+    }
+}

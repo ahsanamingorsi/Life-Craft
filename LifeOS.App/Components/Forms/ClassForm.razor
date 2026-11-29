@@ -1,0 +1,186 @@
+@inherits OwningComponentBase
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Models
+@using Microsoft.EntityFrameworkCore
+@inject LifeOS.App.Services.AppUi Ui
+
+<GlassModal Open="Open" Title="@(ClassId == 0 ? "Add a class" : "Edit class")" Subtitle="Repeats every week on the chosen days." OnClose="Close">
+    <ChildContent>
+        @if (error != null) { <div class="lo-flash lo-flash-error" role="alert">@error</div> }
+        <div class="lo-form">
+            <div class="lo-field">
+                <label for="cl-title" class="lo-label">Class name <span aria-hidden="true">*</span></label>
+                <input id="cl-title" class="lo-input" @bind="item.Title" @bind:event="oninput" maxlength="150" placeholder="e.g. Object Oriented Programming" />
+            </div>
+            <div class="lo-form-grid">
+                <div class="lo-field">
+                    <label for="cl-sem" class="lo-label">Semester <span aria-hidden="true">*</span></label>
+                    <select id="cl-sem" class="lo-select" value="@item.SemesterId" @onchange="e => item.SemesterId = Number(e)">
+                        @if (semesters.Count == 0) { <option value="0">No semester yet</option> }
+                        @foreach (var s in semesters) { <option value="@s.Id">@s.Name</option> }
+                    </select>
+                    @if (semesters.Count == 0) { <button type="button" class="lo-btn lo-btn-sm" @onclick='() => Ui.Open("semester")'>Add a semester first</button> }
+                </div>
+                <div class="lo-field">
+                    <label for="cl-type" class="lo-label">Type</label>
+                    <select id="cl-type" class="lo-select" @bind="item.ClassType">
+                        <option>Lecture</option>
+                        <option>Lab</option>
+                        <option>Tutorial</option>
+                    </select>
+                </div>
+            </div>
+            <DayPicker Label="Class days" @bind-Mask="item.DaysMask" />
+            <div class="lo-form-grid">
+                <div class="lo-field">
+                    <label for="cl-start" class="lo-label">Start time <span aria-hidden="true">*</span></label>
+                    <input id="cl-start" type="time" class="lo-input" value="@TimeFields.ToText(start)" @onchange="e => start = TimeFields.Parse(e.Value)" />
+                </div>
+                <div class="lo-field">
+                    <label for="cl-end" class="lo-label">End time <span aria-hidden="true">*</span></label>
+                    <input id="cl-end" type="time" class="lo-input" value="@TimeFields.ToText(end)" @onchange="e => end = TimeFields.Parse(e.Value)" />
+                </div>
+            </div>
+            <div class="lo-form-grid">
+                <div class="lo-field">
+                    <label for="cl-room" class="lo-label">Room <span class="db-muted">(optional)</span></label>
+                    <input id="cl-room" class="lo-input" @bind="item.Room" maxlength="50" />
+                </div>
+                <div class="lo-field">
+                    <label for="cl-teacher" class="lo-label">Teacher <span class="db-muted">(optional)</span></label>
+                    <input id="cl-teacher" class="lo-input" @bind="item.Teacher" maxlength="100" />
+                </div>
+            </div>
+            <div class="lo-field">
+                <label for="cl-subject" class="lo-label">Study subject</label>
+                <select id="cl-subject" class="lo-select" value="@subjectChoice" @onchange="e => subjectChoice = Number(e)">
+                    <option value="0">Not linked</option>
+                    <option value="-1">Create a subject with the class name</option>
+                    @foreach (var s in subjects) { <option value="@s.Id">@s.Name</option> }
+                </select>
+            </div>
+        </div>
+    </ChildContent>
+    <Footer>
+        @if (ClassId != 0)
+        {
+            <button type="button" class="lo-btn lo-btn-danger-solid" @onclick="Delete" disabled="@busy">@(confirmDelete ? "Delete for sure" : "Delete")</button>
+        }
+        <button type="button" class="lo-btn" @onclick="Close" disabled="@busy">Cancel</button>
+        <button type="button" class="lo-btn lo-btn-primary" @onclick="Save" disabled="@busy">@(ClassId == 0 ? "Add class" : "Save class")</button>
+    </Footer>
+</GlassModal>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public int ClassId { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private bool wasOpen, busy, confirmDelete;
+    private string? error;
+    private List<Semester> semesters = new();
+    private List<StudySubject> subjects = new();
+    private ClassSlot item = new();
+    private int? start, end;
+    private int subjectChoice;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Open && !wasOpen) await LoadAsync();
+        wasOpen = Open;
+    }
+
+    private async Task LoadAsync()
+    {
+        error = null; confirmDelete = false;
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        semesters = await db.Semesters.AsNoTracking().OrderByDescending(s => s.StartDate).ToListAsync();
+        subjects = await db.StudySubjects.AsNoTracking().OrderBy(s => s.Name).ToListAsync();
+
+        var row = ClassId == 0 ? null : await db.ClassSlots.AsNoTracking().FirstOrDefaultAsync(c => c.Id == ClassId);
+        item = row ?? new ClassSlot { SemesterId = DefaultSemester(), DaysMask = 0 };
+        start = row == null ? null : item.StartMinutes;
+        end = row == null ? null : item.EndMinutes;
+        subjectChoice = item.StudySubjectId ?? 0;
+    }
+
+    private int DefaultSemester()
+    {
+        var today = DateTime.Today;
+        return (semesters.FirstOrDefault(s => s.StartDate <= today && s.EndDate >= today) ?? semesters.FirstOrDefault())?.Id ?? 0;
+    }
+
+    private static int Number(ChangeEventArgs e) => int.TryParse(e.Value as string, out var n) ? n : 0;
+    private Task Close() => OnClose.InvokeAsync();
+
+    private async Task Save()
+    {
+        item.Title = (item.Title ?? "").Trim();
+        if (item.Title.Length == 0) { error = "Enter the class name."; return; }
+        if (item.SemesterId == 0) { error = "Add a semester first (University page)."; return; }
+        if (item.DaysMask == 0) { error = "Choose at least one class day."; return; }
+        if (start == null || end == null) { error = "Enter the start and end time."; return; }
+        if (end <= start) { error = "End time must be after start time."; return; }
+
+        busy = true;
+        try
+        {
+            using var scope = ScopedServices.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            if (!await db.Semesters.AnyAsync(s => s.Id == item.SemesterId)) { error = "Choose a semester."; return; }
+
+            int? subjectId = subjectChoice > 0 ? subjectChoice : null;
+            if (subjectChoice == -1)
+            {
+                var existing = await db.StudySubjects.FirstOrDefaultAsync(s => s.Name == item.Title);
+                if (existing == null)
+                {
+                    existing = new StudySubject { Name = item.Title, Category = "University", CreatedAt = DateTime.Now };
+                    db.StudySubjects.Add(existing);
+                    await db.SaveChangesAsync();
+                }
+                subjectId = existing.Id;
+            }
+
+            ClassSlot? row;
+            if (ClassId == 0) { row = new ClassSlot(); db.ClassSlots.Add(row); }
+            else
+            {
+                row = await db.ClassSlots.FindAsync(ClassId);
+                if (row == null) { error = "This class no longer exists."; return; }
+            }
+            row.SemesterId = item.SemesterId; row.Title = item.Title; row.ClassType = item.ClassType; row.DaysMask = item.DaysMask;
+            row.StartMinutes = start.Value; row.EndMinutes = end.Value; row.StudySubjectId = subjectId;
+            row.Room = string.IsNullOrWhiteSpace(item.Room) ? null : item.Room.Trim();
+            row.Teacher = string.IsNullOrWhiteSpace(item.Teacher) ? null : item.Teacher.Trim();
+            await db.SaveChangesAsync();
+
+            // Tell the user straight away when the new time collides with another class.
+            var others = await db.ClassSlots.AsNoTracking().Where(c => c.Id != row.Id && c.SemesterId == row.SemesterId).ToListAsync();
+            var clash = others.FirstOrDefault(c => (c.DaysMask & row.DaysMask) != 0 && c.StartMinutes < row.EndMinutes && row.StartMinutes < c.EndMinutes);
+            Ui.Toast(clash != null ? $"Saved. Note: same time as {clash.Title}." : ClassId == 0 ? "Class added" : "Class updated");
+            Ui.NotifyDataChanged();
+            await OnSaved.InvokeAsync();
+        }
+        finally { busy = false; }
+    }
+
+    private async Task Delete()
+    {
+        if (!confirmDelete) { confirmDelete = true; return; }
+        busy = true;
+        try
+        {
+            using var scope = ScopedServices.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.ClassSlots.Include(c => c.Offs).FirstOrDefaultAsync(c => c.Id == ClassId);
+            if (row != null) { db.ClassSlots.Remove(row); await db.SaveChangesAsync(); }
+            Ui.Toast("Class removed");
+            Ui.NotifyDataChanged();
+            await OnSaved.InvokeAsync();
+        }
+        finally { busy = false; }
+    }
+}

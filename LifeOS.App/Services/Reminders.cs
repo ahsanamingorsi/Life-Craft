@@ -280,7 +280,7 @@ namespace LifeOS.App.Services
                 var tomorrow = today.AddDays(1);
 
                 // Prayers
-                if (On(ReminderKeys.PrayerOn))
+                if (On(ReminderKeys.PrayerOn) && await Features.PrayersOnAsync(db))
                 {
                     var entry = await db.SpiritualEntries.AsNoTracking().FirstOrDefaultAsync(e => e.Date >= today && e.Date < tomorrow);
                     for (int i = 0; i < 5; i++)

@@ -23,7 +23,8 @@ namespace LifeOS.App.Services
             total += (long)(10 * (await db.JobLogs.SumAsync(l => (double?)l.Hours) ?? 0));
             total += 20L * await db.PlanItems.CountAsync(p => p.IsMit && p.IsDone);
             total += (await db.FocusSessions.SumAsync(f => (int?)f.Minutes) ?? 0) / 5;
-            total += 3L * (await db.SpiritualEntries.SumAsync(s => (int?)s.PrayersDone) ?? 0);
+            if (await Features.PrayersOnAsync(db))
+                total += 3L * (await db.SpiritualEntries.SumAsync(s => (int?)s.PrayersDone) ?? 0);
             total += (long)(10 * ((await db.StudySessions.SumAsync(s => (double?)s.DurationHours) ?? 0) + (await db.TechSkillLogs.SumAsync(l => (double?)l.Hours) ?? 0)));
 
             var habits = await db.Habits.AsNoTracking().ToDictionaryAsync(h => h.Id);

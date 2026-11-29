@@ -108,11 +108,14 @@ else
             </section>
         </div>
 
-        <div class="bn-tiles c12 o4">
+        <div class="bn-tiles c12 o4 @(vm.ShowPrayers ? "" : "two")">
             <a class="bn-tile t-tasks" href="tasks"><span class="bn-ico"><Icon Name="tasks" /></span><strong class="lo-num">@vm.TasksDoneToday/@vm.TasksDueToday</strong><span>Tasks today</span></a>
             <a class="bn-tile t-focus" href="plan"><span class="bn-ico"><Icon Name="clock" /></span><strong class="lo-num">@focusToday<small>m</small></strong><span>Focused today</span></a>
-            <a class="bn-tile t-pray" href="spiritual"><span class="bn-ico"><Icon Name="spiritual" /></span><strong class="lo-num">@vm.PrayersDone/@vm.PrayersTotal</strong><span>Prayers</span></a>
-            <a class="bn-tile t-streak" href="spiritual"><span class="bn-ico"><Icon Name="flame" /></span><strong class="lo-num">@vm.PrayerStreak</strong><span>Day streak</span></a>
+            @if (vm.ShowPrayers)
+            {
+                <a class="bn-tile t-pray" href="spiritual"><span class="bn-ico"><Icon Name="spiritual" /></span><strong class="lo-num">@vm.PrayersDone/@vm.PrayersTotal</strong><span>Prayers</span></a>
+                <a class="bn-tile t-streak" href="spiritual"><span class="bn-ico"><Icon Name="flame" /></span><strong class="lo-num">@vm.PrayerStreak</strong><span>Day streak</span></a>
+            }
         </div>
 
         <section class="db-card c4 o8" aria-labelledby="habitCardTitle">
@@ -273,19 +276,26 @@ else
             </section>
 
             <section class="db-card c4 o9" aria-labelledby="prayTitle">
-                <div class="db-card-head">
-                    <h2 id="prayTitle" class="db-h2">Spiritual today</h2>
-                    <a class="db-link" href="spiritual">Open</a>
-                </div>
-                <div class="db-prayers">
-                    @for (int i = 0; i < 5; i++)
-                    {
-                        int idx = i;
-                        var done = vm.PrayerFlags[i];
-                        <div class="db-prayer @(done ? "done" : "")"><span>@SpiritualEntry.PrayerNames[idx]</span><span>@(done ? "Done" : "Pending")</span></div>
-                    }
-                </div>
-                <div class="db-muted db-small lo-num">@vm.PrayersDone of @vm.PrayersTotal prayers · @vm.PrayerStreak-day streak</div>
+                @if (vm.ShowPrayers)
+                {
+                    <div class="db-card-head">
+                        <h2 id="prayTitle" class="db-h2">Spiritual today</h2>
+                        <a class="db-link" href="spiritual">Open</a>
+                    </div>
+                    <div class="db-prayers">
+                        @for (int i = 0; i < 5; i++)
+                        {
+                            int idx = i;
+                            var done = vm.PrayerFlags[i];
+                            <div class="db-prayer @(done ? "done" : "")"><span>@SpiritualEntry.PrayerNames[idx]</span><span>@(done ? "Done" : "Pending")</span></div>
+                        }
+                    </div>
+                    <div class="db-muted db-small lo-num">@vm.PrayersDone of @vm.PrayersTotal prayers · @vm.PrayerStreak-day streak</div>
+                }
+                else
+                {
+                    <h2 id="prayTitle" class="db-h2">Today's checks</h2>
+                }
                 <div class="db-attention">
                     <h3 class="db-h3">Needs attention</h3>
                     @if (!vm.Alerts.Any()) { <div class="db-clear"><Icon Name="check" /> All clear</div> }
@@ -477,7 +487,7 @@ else
         if (top != null && top.Priority == "A") return new("task", "Top priority today", top.Title, top.Meta, top.Id);
 
         double hour = DateTime.Now.TimeOfDay.TotalHours;
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; vm.ShowPrayers && i < 5; i++)
             if (!vm.PrayerFlags[i] && hour >= PrayerHours[i])
                 return new("prayer", "Prayer reminder", $"Log your {SpiritualEntry.PrayerNames[i]} prayer", "A quick tick keeps your streak alive.", 0, i);
 
@@ -562,14 +572,16 @@ else
             if (j.DueDate.Value.Date == todayDate) { vm.TasksDueToday++; if (j.IsCompleted) vm.TasksDoneToday++; }
         }
 
-        checklist = new[]
+        var steps = new List<Step>
         {
             new Step("Add your first task", "One clear next step for today.", await db.PersonalTasks.AnyAsync(), "task", null),
             new Step("Set a goal", "Something to work toward.", await db.PersonalGoals.AnyAsync(), "goal", null),
             new Step("Start a project", "Break a bigger idea into tasks.", await db.Projects.AnyAsync(), "project", null),
             new Step("Log a study session", "Needs a study subject first.", await db.StudySessions.AnyAsync(), null, "studies"),
-            new Step("Track today's prayers", "Tick each prayer as you pray.", await db.SpiritualEntries.AnyAsync(), null, "spiritual"),
         };
+        if (vm.ShowPrayers)
+            steps.Add(new Step("Track today's prayers", "Tick each prayer as you pray.", await db.SpiritualEntries.AnyAsync(), null, "spiritual"));
+        checklist = steps.ToArray();
         checklistDone = checklist.Count(s => s.Done);
     }
 

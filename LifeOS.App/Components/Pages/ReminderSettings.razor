@@ -13,28 +13,31 @@
     @if (!loaded) { <p class="db-empty">Loading…</p> }
     else
     {
-        <p class="db-muted db-small" style="margin-top:0;">Class, travel and task reminders arrive even when Life OS is closed (they are set for the next 14 days each time you open the app). Prayer times and the daily nudges only arrive while the app is running. Everything works offline.</p>
+        <p class="db-muted db-small" style="margin-top:0;">Class, travel and task reminders arrive even when Life OS is closed (they are set for the next 14 days each time you open the app). @(prayers ? "Prayer times and the daily nudges" : "The daily nudges") only arrive while the app is running. Everything works offline.</p>
 
         <label class="lo-check-label"><input type="checkbox" checked="@On(ReminderKeys.Master)" @onchange="e => Set(ReminderKeys.Master, (bool)e.Value!)" /> <strong>Turn on reminders</strong></label>
 
         @if (On(ReminderKeys.Master))
         {
             <div class="rm-list">
-                <div class="rm-row">
-                    <label class="lo-check-label"><input type="checkbox" checked="@On(ReminderKeys.PrayerOn)" @onchange="e => Set(ReminderKeys.PrayerOn, (bool)e.Value!)" /> Prayer times <span class="db-muted db-small">(only if not ticked yet)</span></label>
-                </div>
-                @if (On(ReminderKeys.PrayerOn))
+                @if (prayers)
                 {
-                    <div class="rm-prayers">
-                        @for (int i = 0; i < 5; i++)
-                        {
-                            string name = ReminderKeys.Prayers[i]; string key = ReminderKeys.PrayerKey(name); string def = ReminderKeys.PrayerDefaults[i];
-                            <div class="lo-field">
-                                <label class="lo-label" for="@("pt-" + name)">@name</label>
-                                <input id="@("pt-" + name)" type="time" class="lo-input" value="@Get(key, def)" @onchange="e => SetText(key, e.Value?.ToString() ?? def)" />
-                            </div>
-                        }
+                    <div class="rm-row">
+                        <label class="lo-check-label"><input type="checkbox" checked="@On(ReminderKeys.PrayerOn)" @onchange="e => Set(ReminderKeys.PrayerOn, (bool)e.Value!)" /> Prayer times <span class="db-muted db-small">(only if not ticked yet)</span></label>
                     </div>
+                    @if (On(ReminderKeys.PrayerOn))
+                    {
+                        <div class="rm-prayers">
+                            @for (int i = 0; i < 5; i++)
+                            {
+                                string name = ReminderKeys.Prayers[i]; string key = ReminderKeys.PrayerKey(name); string def = ReminderKeys.PrayerDefaults[i];
+                                <div class="lo-field">
+                                    <label class="lo-label" for="@("pt-" + name)">@name</label>
+                                    <input id="@("pt-" + name)" type="time" class="lo-input" value="@Get(key, def)" @onchange="e => SetText(key, e.Value?.ToString() ?? def)" />
+                                </div>
+                            }
+                        </div>
+                    }
                 }
                 <div class="rm-row">
                     <label class="lo-check-label"><input type="checkbox" checked="@On(ReminderKeys.ClassOn)" @onchange="e => Set(ReminderKeys.ClassOn, (bool)e.Value!)" /> University classes</label>
@@ -78,8 +81,23 @@
 @code {
     private Dictionary<string, string> settings = new();
     private bool loaded, autostart;
+    private bool prayers => Get(LifeOS.MVC.Services.Features.PrayersKey, "1") == "1";
 
     protected override async Task OnInitializedAsync()
+    {
+        Ui.DataChanged += OnDataChanged;
+        await LoadAsync();
+    }
+
+    private void OnDataChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) Ui.DataChanged -= OnDataChanged;
+        base.Dispose(disposing);
+    }
+
+    private async Task LoadAsync()
     {
         using var scope = ScopedServices.CreateScope();
         settings = await SettingsStore.AllAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());

@@ -78,6 +78,7 @@ namespace LifeOS.MVC.Services
             int overdueCount = await _db.PersonalTasks.CountAsync(t => t.Repeat == "None" && !t.IsCompleted && t.DueDate < today);
 
             // ── Spiritual today + streak of full days ───────────────────
+            vm.ShowPrayers = await Features.PrayersOnAsync(_db);
             vm.PrayersDone = todayScore.PrayersCompletedToday;
             vm.PrayersTotal = todayScore.TotalPrayersToday;
             var todayPrayers = await _db.SpiritualEntries.AsNoTracking().FirstOrDefaultAsync(s => s.Date >= today && s.Date < tomorrow);
@@ -145,12 +146,13 @@ namespace LifeOS.MVC.Services
                     : $"{jobHours:0.#}h this week · set a weekly target",
             });
 
-            vm.Levels.Add(new AreaLevel
-            {
-                Name = "Spiritual", Icon = "spiritual", Url = "/Spiritual",
-                Percent = ProductivityService.Pct(vm.PrayersDone, vm.PrayersTotal),
-                Detail = $"{vm.PrayersDone} of {vm.PrayersTotal} prayers today",
-            });
+            if (vm.ShowPrayers)
+                vm.Levels.Add(new AreaLevel
+                {
+                    Name = "Spiritual", Icon = "spiritual", Url = "/Spiritual",
+                    Percent = ProductivityService.Pct(vm.PrayersDone, vm.PrayersTotal),
+                    Detail = $"{vm.PrayersDone} of {vm.PrayersTotal} prayers today",
+                });
 
             var goals = await _db.PersonalGoals.AsNoTracking()
                 .Include(g => g.Tasks).ThenInclude(t => t.Completions)

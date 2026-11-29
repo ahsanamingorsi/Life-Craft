@@ -25,26 +25,29 @@ else
             </div>
         </div>
 
-        <div class="db-grid-levels">
-            <div class="db-level"><span class="db-muted db-tiny">Streak</span><span class="db-level-pct lo-num"><Icon Name="flame" /> @streak</span><span class="db-muted db-tiny">days, all prayers</span></div>
-            <div class="db-level"><span class="db-muted db-tiny">This day</span><span class="db-level-pct lo-num">@PrayerValues.Count(x => x)/5</span><span class="db-muted db-tiny">prayers done</span></div>
-            <div class="db-level"><span class="db-muted db-tiny">Perfect days</span><span class="db-level-pct lo-num">@perfectDays</span><span class="db-muted db-tiny">all-time</span></div>
-        </div>
-
-        <section class="db-card">
-            <h2 class="db-h2">Prayers</h2>
-            <div class="db-prayers">
-                @for (int i = 0; i < 5; i++)
-                {
-                    int idx = i;
-                    bool done = PrayerValues[idx];
-                    <button type="button" class="db-prayer @(done ? "done" : "")" style="cursor:pointer;width:100%;" aria-pressed="@(done ? "true" : "false")" disabled="@busy" @onclick="() => TogglePrayer(idx)">
-                        <span>@SpiritualEntry.PrayerNames[idx]</span><span>@(done ? "Done" : "Tap to mark")</span>
-                    </button>
-                }
+        @if (prayersOn)
+        {
+            <div class="db-grid-levels">
+                <div class="db-level"><span class="db-muted db-tiny">Streak</span><span class="db-level-pct lo-num"><Icon Name="flame" /> @streak</span><span class="db-muted db-tiny">days, all prayers</span></div>
+                <div class="db-level"><span class="db-muted db-tiny">This day</span><span class="db-level-pct lo-num">@PrayerValues.Count(x => x)/5</span><span class="db-muted db-tiny">prayers done</span></div>
+                <div class="db-level"><span class="db-muted db-tiny">Perfect days</span><span class="db-level-pct lo-num">@perfectDays</span><span class="db-muted db-tiny">all-time</span></div>
             </div>
-            <div class="db-muted db-small lo-num">Each tap is saved straight away.</div>
-        </section>
+
+            <section class="db-card">
+                <h2 class="db-h2">Prayers</h2>
+                <div class="db-prayers">
+                    @for (int i = 0; i < 5; i++)
+                    {
+                        int idx = i;
+                        bool done = PrayerValues[idx];
+                        <button type="button" class="db-prayer @(done ? "done" : "")" style="cursor:pointer;width:100%;" aria-pressed="@(done ? "true" : "false")" disabled="@busy" @onclick="() => TogglePrayer(idx)">
+                            <span>@SpiritualEntry.PrayerNames[idx]</span><span>@(done ? "Done" : "Tap to mark")</span>
+                        </button>
+                    }
+                </div>
+                <div class="db-muted db-small lo-num">Each tap is saved straight away.</div>
+            </section>
+        }
 
         @if (!string.IsNullOrWhiteSpace(entry.GratitudeNote) || !string.IsNullOrWhiteSpace(entry.ReflectionNote))
         {
@@ -56,17 +59,17 @@ else
         }
 
         <section class="db-card">
-            <h2 class="db-h2">Last 30 days</h2>
+            <h2 class="db-h2">@(prayersOn ? "Last 30 days" : "Notes of the last 30 days")</h2>
             <div class="db-task-list">
-                @if (!history!.Any()) { <p class="db-empty">Your prayer history will appear here.</p> }
-                @foreach (var h in history)
+                @if (!Shown.Any()) { <p class="db-empty">@(prayersOn ? "Your prayer history will appear here." : "Your gratitude and reflection notes will appear here.")</p> }
+                @foreach (var h in Shown)
                 {
                     <div class="db-task" @key="h.Id">
                         <div class="db-task-body">
                             <div class="db-task-title">@h.Date.ToString("dddd, d MMM")</div>
-                            <div class="db-task-meta">@h.PrayersDone / @h.PrayersTotal prayers</div>
+                            <div class="db-task-meta">@(prayersOn ? $"{h.PrayersDone} / {h.PrayersTotal} prayers" : h.GratitudeNote ?? h.ReflectionNote)</div>
                         </div>
-                        @if (h.PrayersTotal > 0 && h.PrayersDone >= h.PrayersTotal) { <span class="db-badge repeat-daily">All done</span> }
+                        @if (prayersOn && h.PrayersTotal > 0 && h.PrayersDone >= h.PrayersTotal) { <span class="db-badge repeat-daily">All done</span> }
                         <button type="button" class="lo-btn lo-btn-sm" @onclick="() => GoTo(h.Date)">Open</button>
                     </div>
                 }
@@ -82,6 +85,10 @@ else
     private int streak;
     private int perfectDays;
     private bool busy;
+    private bool prayersOn = true;
+
+    private IEnumerable<SpiritualEntry> Shown => prayersOn ? history!
+        : history!.Where(h => !string.IsNullOrWhiteSpace(h.GratitudeNote) || !string.IsNullOrWhiteSpace(h.ReflectionNote));
 
     private bool[] PrayerValues = new bool[5];
     private int DayKey => int.Parse(day.ToString("yyyyMMdd"));
@@ -105,6 +112,7 @@ else
         using var scope = ScopedServices.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var today = DateTime.Today;
+        prayersOn = await LifeOS.MVC.Services.Features.PrayersOnAsync(db);
 
         entry = await db.SpiritualEntries.AsNoTracking().FirstOrDefaultAsync(s => s.Date == day) ?? new SpiritualEntry { Date = day };
         PrayerValues = new[] { entry.Fajr, entry.Dhuhr, entry.Asr, entry.Maghrib, entry.Isha };

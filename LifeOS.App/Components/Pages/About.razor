@@ -1,0 +1,51 @@
+@page "/about"
+@using LifeOS.App.Services
+
+<div class="db">
+    <div class="db-head">
+        <div>
+            <div class="db-date">About</div>
+            <h1 class="db-title">Life OS @AppVersion.Text</h1>
+        </div>
+        <div class="db-actions">
+            <a class="lo-btn" href="settings">Back to Settings</a>
+        </div>
+    </div>
+
+    <div class="db-grid-2">
+        <section class="db-card">
+            <h2 class="db-h2">What it is</h2>
+            <p class="db-small" style="margin:0;">A free planner for students and working people: university timetable, travel time, tasks, projects, studies, skills, jobs, habits, goals and optional daily prayers, with one timeline for your day. It works offline.</p>
+            <div class="lo-chips">
+                <a class="lo-btn lo-btn-sm" href="@AppLinks.Repository" target="_blank" rel="noopener">Source code</a>
+                <a class="lo-btn lo-btn-sm" href="@AppLinks.License" target="_blank" rel="noopener">MIT license</a>
+                <a class="lo-btn lo-btn-sm" href="@AppLinks.Issues" target="_blank" rel="noopener">Report a problem</a>
+            </div>
+        </section>
+
+        <section class="db-card">
+            <h2 class="db-h2">Your privacy</h2>
+            <ul class="db-small about-list">
+                <li>Your data is saved only on your own device. There is no account and no cloud.</li>
+                <li>If you allow it, your install is counted one time. No name or personal details are sent.</li>
+                <li>Phone and PC sync runs over your own Wi-Fi, encrypted.</li>
+                <li>The Android app asks GitHub now and then whether a newer version exists.</li>
+            </ul>
+            <div class="lo-chips">
+                <a class="lo-btn lo-btn-sm" href="@AppLinks.Privacy" target="_blank" rel="noopener">Privacy policy</a>
+            </div>
+        </section>
+    </div>
+
+    <section class="db-card">
+        <h2 class="db-h2">Developer</h2>
+        <p class="db-small" style="margin:0;">Designed and built by Ahsan Amin Gorsi.</p>
+        <div class="lo-chips">
+            <a class="lo-btn lo-btn-sm" href="@AppLinks.Website" target="_blank" rel="noopener">Website</a>
+            <a class="lo-btn lo-btn-sm" href="https://github.com/ahsanamingorsi" target="_blank" rel="noopener">GitHub</a>
+            <a class="lo-btn lo-btn-sm" href="https://linkedin.com/in/ahsanamingorsi" target="_blank" rel="noopener">LinkedIn</a>
+            <a class="lo-btn lo-btn-sm" href="https://instagram.com/ahsanamingorsi" target="_blank" rel="noopener">Instagram</a>
+            <a class="lo-btn lo-btn-sm" href="https://x.com/ahsanamingorsi" target="_blank" rel="noopener">Twitter / X</a>
+        </div>
+    </section>
+</div>

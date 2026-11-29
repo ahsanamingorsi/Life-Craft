@@ -7,6 +7,8 @@ namespace LifeOS.App.Services
     {
         private const string NameKey = "user.name";
         public const int MaxLength = 40;
+        /// <summary>"1" = this install may be counted once, "0" = no, missing = not asked yet.</summary>
+        public const string CountKey = "stats.allow";
 
         public static Task<string> GetNameAsync(AppDbContext db) => SettingsStore.GetAsync(db, NameKey, "");
 

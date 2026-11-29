@@ -88,14 +88,18 @@ namespace LifeOS.MVC.Services
                 areas.Add(new AreaScore { Name = "Habits", Percent = (int)Math.Round(sum / habits.Count * 100), Value = $"{done}/{habits.Count}" });
             }
 
-            // ── Spiritual: prayers that day (always counted; default 5) ──
-            var spiritual = await _db.SpiritualEntries.AsNoTracking()
-                .Where(s => s.Date >= day && s.Date < next)
-                .OrderBy(s => s.Id)
-                .FirstOrDefaultAsync();
-            int prayerTarget = spiritual is { PrayersTotal: > 0 } ? spiritual.PrayersTotal : 5;
-            int prayersDone = Math.Clamp(spiritual?.PrayersDone ?? 0, 0, prayerTarget);
-            areas.Add(new AreaScore { Name = "Spiritual", Percent = Pct(prayersDone, prayerTarget), Value = $"{prayersDone}/{prayerTarget}" });
+            // ── Spiritual: prayers that day (counted while prayer tracking is on; default 5) ──
+            int prayerTarget = 0, prayersDone = 0;
+            if (await Features.PrayersOnAsync(_db))
+            {
+                var spiritual = await _db.SpiritualEntries.AsNoTracking()
+                    .Where(s => s.Date >= day && s.Date < next)
+                    .OrderBy(s => s.Id)
+                    .FirstOrDefaultAsync();
+                prayerTarget = spiritual is { PrayersTotal: > 0 } ? spiritual.PrayersTotal : 5;
+                prayersDone = Math.Clamp(spiritual?.PrayersDone ?? 0, 0, prayerTarget);
+                areas.Add(new AreaScore { Name = "Spiritual", Percent = Pct(prayersDone, prayerTarget), Value = $"{prayersDone}/{prayerTarget}" });
+            }
 
             double score = areas.Count > 0 ? Math.Round(areas.Average(a => a.Percent), 1) : 0;
 

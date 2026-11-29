@@ -8,9 +8,9 @@
 @using LifeOS.App.Services
 @using LifeOS.MVC.Data
 
-@if (userName == "")
+@if (userName != null && needsGate)
 {
-    <NameGate OnSaved="SaveName" />
+    <NameGate InitialName="@userName" OnSaved="SaveWelcome" />
 }
 else if (userName != null)
 {
@@ -187,7 +187,7 @@ else if (userName != null)
         new("Plan", new NavItem[] { new("", "Dashboard", "dashboard"), new("plan", "Daily plan", "calendar"), new("planner", "My day", "clock"), new("tasks", "Tasks", "tasks"), new("university", "University", "university"), new("travel", "Travel", "travel"), new("projects", "Projects", "projects"), new("studies", "Studies", "studies"), new("jobs", "Jobs", "jobs"), new("skills", "Skills", "skills"), new("habits", "Habits", "flame") }),
         new("Life", new NavItem[] { new("spiritual", "Spiritual", "spiritual"), new("goals", "Goals", "goals"), new("review", "Review", "review") }),
         new("Library", new NavItem[] { new("links", "Links", "links") }),
-        new("Insights", new NavItem[] { new("insights", "Insights", "sparkle"), new("analytics", "Analytics", "analytics"), new("settings", "Settings", "settings") }),
+        new("Insights", new NavItem[] { new("insights", "Insights", "sparkle"), new("analytics", "Analytics", "analytics"), new("settings", "Settings", "settings"), new("about", "About", "note") }),
     };
 
     // The desktop rail: fewer entries; a group with several pages opens a small menu.
@@ -249,21 +249,29 @@ else if (userName != null)
         }
     }
 
-    /// <summary>null = still loading, empty = first start.</summary>
+    /// <summary>null = still loading.</summary>
     private string? userName;
+    /// <summary>First start: no name yet, or the install-count question was never answered.</summary>
+    private bool needsGate;
 
-    private async Task SaveName(string name)
+    private async Task SaveWelcome((string Name, bool Count) answer)
     {
         using var scope = Scopes.CreateScope();
-        await UserProfile.SetNameAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), name);
-        userName = name;
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await UserProfile.SetNameAsync(db, answer.Name);
+        await SettingsStore.SetAsync(db, UserProfile.CountKey, answer.Count ? "1" : "0");
+        userName = answer.Name;
+        needsGate = false;
         Ui.NotifyDataChanged();
     }
 
     protected override async Task OnInitializedAsync()
     {
-        using (var scope = Scopes.CreateScope())
-            userName = await UserProfile.GetNameAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+        using var scope = Scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var name = await UserProfile.GetNameAsync(db);
+        needsGate = name.Length == 0 || await SettingsStore.GetAsync(db, UserProfile.CountKey, "") == "";
+        userName = name;
     }
 
     protected override void OnInitialized()

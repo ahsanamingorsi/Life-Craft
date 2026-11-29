@@ -25,7 +25,7 @@ else
                 <div class="in-level-main">
                     <h2 id="lvlTitle" class="db-h2">Level @data.Points.Level · <span class="lo-num">@data.Points.Points</span> points</h2>
                     <div class="db-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@LevelPct"><span style="width:@LevelPct%"></span></div>
-                    <div class="db-muted db-tiny">@(data.Points.NextLevelAt - data.Points.Points) points to level @(data.Points.Level + 1). Points: task 10 · top-3 item 20 · habit 5 · 5 focus minutes 1 · prayer 3 · study or skill hour 10.</div>
+                    <div class="db-muted db-tiny">@(data.Points.NextLevelAt - data.Points.Points) points to level @(data.Points.Level + 1). Points: task 10 · top-3 item 20 · habit 5 · 5 focus minutes 1@(prayersOn ? " · prayer 3" : "") · study or skill hour 10.</div>
                 </div>
             </div>
         </section>
@@ -99,6 +99,7 @@ else
     private record InsightData(PointsResult Points, int[] FocusByHour, int[] FocusByWeekday, int[] DoneByWeekday, int[] Mood, PeriodStats ThisWeek, PeriodStats LastWeek);
 
     private InsightData? data;
+    private bool prayersOn = true;
     private int LevelPct => data == null ? 0 : (int)Math.Clamp((data.Points.Points - data.Points.LevelStart) * 100.0 / Math.Max(1, data.Points.NextLevelAt - data.Points.LevelStart), 0, 100);
 
     private static readonly string[] Days = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
@@ -154,6 +155,7 @@ else
         var thisWeek = await DayStats.LoadAsync(sp, monday, DateTime.Today);
         var lastWeek = await DayStats.LoadAsync(sp, monday.AddDays(-7), monday.AddDays(-7 + Idx(DateTime.Today.DayOfWeek)));
         var points = await Points.ComputeAsync(db);
+        prayersOn = await LifeOS.MVC.Services.Features.PrayersOnAsync(db);
         data = new InsightData(points, focusByHour, focusByDay, doneByDay, mood, thisWeek, lastWeek);
     }
 }

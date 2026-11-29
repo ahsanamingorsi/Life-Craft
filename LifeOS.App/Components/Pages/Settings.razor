@@ -43,7 +43,7 @@
             <div class="db-muted db-small">Location</div>
             <div class="lo-num db-small" style="word-break:break-all;">@dbPath</div>
             <div class="db-muted db-small">Size: @FileSizeMb</div>
-            <p class="db-muted db-tiny" style="margin:0;">Everything stays on this PC only — nothing is sent anywhere. Back up regularly, especially before reinstalling Windows or moving to a new PC.</p>
+            <p class="db-muted db-tiny" style="margin:0;">Your data stays on this device. Back up regularly, especially before uninstalling the app, reinstalling or moving to a new device.</p>
         </section>
     </div>
 
@@ -83,21 +83,17 @@
 
     <div class="db-grid-2">
         <section class="db-card">
-            <h2 class="db-h2">About Life OS</h2>
-            <div class="db-muted db-small">Life OS for Windows — version 1.0</div>
-            <p class="db-small" style="margin:0;">Life OS is a personal planner that keeps your tasks, projects, studies, skills, goals and daily prayers in one place, and shows how productive your day and week have been. No account, no login, no cloud — everything stays on this PC.</p>
+            <h2 class="db-h2">Parts of Life OS</h2>
+            <label class="lo-check-label"><input type="checkbox" checked="@prayers" @onchange="e => SetPrayers(e.Value is true)" /> <strong>Daily prayers (namaz) tracking</strong></label>
+            <p class="db-muted db-tiny" style="margin:0;">Turn it off to hide prayer ticks, prayer reminders and prayers in your score. Your notes stay, and nothing is deleted.</p>
         </section>
 
         <section class="db-card">
-            <h2 class="db-h2">Developer</h2>
-            <div class="db-muted db-small">Ahsan Amin Gorsi</div>
-            <p class="db-small" style="margin:0;">Life OS was designed and built by Ahsan Amin Gorsi as a personal productivity tool, then shared for anyone who wants a private, offline planner on their own PC.</p>
+            <h2 class="db-h2">Privacy and about</h2>
+            <label class="lo-check-label"><input type="checkbox" checked="@count" @onchange="e => SetCount(e.Value is true)" /> <strong>Count my install</strong> <span class="db-muted db-small">(sent one time only, no personal details)</span></label>
             <div class="lo-chips">
-                <a class="lo-btn lo-btn-sm" href="https://ahsanamingorsi.com" target="_blank" rel="noopener">Website</a>
-                <a class="lo-btn lo-btn-sm" href="https://github.com/ahsanamingorsi" target="_blank" rel="noopener">GitHub</a>
-                <a class="lo-btn lo-btn-sm" href="https://linkedin.com/in/ahsanamingorsi" target="_blank" rel="noopener">LinkedIn</a>
-                <a class="lo-btn lo-btn-sm" href="https://instagram.com/ahsanamingorsi" target="_blank" rel="noopener">Instagram</a>
-                <a class="lo-btn lo-btn-sm" href="https://x.com/ahsanamingorsi" target="_blank" rel="noopener">Twitter / X</a>
+                <a class="lo-btn lo-btn-sm" href="about">About Life OS</a>
+                <a class="lo-btn lo-btn-sm" href="@LifeOS.App.Services.AppLinks.Privacy" target="_blank" rel="noopener">Privacy policy</a>
             </div>
         </section>
     </div>
@@ -117,12 +113,37 @@
     private string FileSizeMb => File.Exists(dbPath) ? $"{new FileInfo(dbPath).Length / 1024.0 / 1024.0:0.##} MB (plus recent changes not yet merged into the file)" : "not created yet";
 
     private string userName = "";
+    private bool prayers = true, count;
+
+    private async Task SetPrayers(bool on)
+    {
+        prayers = on;
+        await SaveSetting(LifeOS.MVC.Services.Features.PrayersKey, on);
+        Ui.Toast(on ? "Prayer tracking is on" : "Prayer tracking is off");
+    }
+
+    private async Task SetCount(bool on)
+    {
+        count = on;
+        await SaveSetting(LifeOS.App.Services.UserProfile.CountKey, on);
+        Ui.Toast("Saved");
+    }
+
+    private async Task SaveSetting(string key, bool on)
+    {
+        using var scope = ScopedServices.CreateScope();
+        await LifeOS.App.Services.SettingsStore.SetAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), key, on ? "1" : "0");
+        Ui.NotifyDataChanged();
+    }
 
     protected override async Task OnInitializedAsync()
     {
         LoadBackups();
         using var scope = ScopedServices.CreateScope();
-        userName = await LifeOS.App.Services.UserProfile.GetNameAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        userName = await LifeOS.App.Services.UserProfile.GetNameAsync(db);
+        prayers = await LifeOS.MVC.Services.Features.PrayersOnAsync(db);
+        count = await LifeOS.App.Services.SettingsStore.GetAsync(db, LifeOS.App.Services.UserProfile.CountKey, "") == "1";
     }
 
     private async Task SaveName()

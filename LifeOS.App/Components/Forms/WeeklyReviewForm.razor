@@ -19,7 +19,7 @@
                 <div class="dx-stat"><strong class="lo-num">@stats.JobHours.ToString("0.#")h</strong><span>Job</span></div>
                 <div class="dx-stat"><strong class="lo-num">@(stats.MoodDays > 0 ? stats.AvgMood.ToString("0.#") + "/5" : "–")</strong><span>Avg mood</span></div>
             </div>
-            <p class="db-muted db-small">Average productivity this week: <strong class="lo-num">@stats.AvgScore%</strong> · Prayers: @stats.PrayersDone/@stats.PrayersTotal</p>
+            <p class="db-muted db-small">Average productivity this week: <strong class="lo-num">@stats.AvgScore%</strong>@(stats.PrayersTotal > 0 ? $" · Prayers: {stats.PrayersDone}/{stats.PrayersTotal}" : "")</p>
         }
         <div class="lo-form">
             <div class="lo-form-grid">

@@ -56,6 +56,8 @@
 .bn-tile > span:last-child { font-size: 12px; opacity: .65; align-self: start; }
 .t-tasks { --ac: #60a5fa; } .t-focus { --ac: #a78bfa; } .t-pray { --ac: #34d399; } .t-streak { --ac: #fb923c; }
 
+.bn-tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
 /* A colour for each area */
 .area-tasks { --ac: #60a5fa; } .area-projects { --ac: #a78bfa; } .area-studies { --ac: #c084fc; } .area-skills { --ac: #f472b6; }
 .area-jobs { --ac: #fbbf24; } .area-spiritual { --ac: #34d399; } .area-goals { --ac: #38bdf8; } .area-review { --ac: #94a3b8; }
@@ -239,4 +241,8 @@
 .ng-card p { margin: 0; color: var(--lo-text-2); font-size: 14px; }
 .ng-card .lo-field { text-align: left; }
 .ng-card .lo-input { min-height: 48px; font-size: 16px; }
+.ng-note { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px; border-radius: 14px; background: var(--g-inner); }
+.ng-note .lo-check-label { min-height: 32px; }
+.ng-note small { font-size: 12px; line-height: 1.5; color: var(--lo-text-2); }
+.about-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .ng-card .lo-btn { min-height: 48px; justify-content: center; }

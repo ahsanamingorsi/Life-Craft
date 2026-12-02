@@ -6,6 +6,7 @@
 
 **A free, offline planner for students and working people: university timetable, travel, tasks, projects, studies, goals and habits on one timeline.**
 
+[![Microsoft Store](https://img.shields.io/badge/Microsoft%20Store-Windows-2563EB?style=for-the-badge)](https://apps.microsoft.com/detail/9N5T831M7S7B)
 [![Android APK](https://img.shields.io/github/v/release/ahsanamingorsi/Life-Craft?label=Android%20APK&style=for-the-badge&color=2563EB)](https://github.com/ahsanamingorsi/Life-Craft/releases/latest/download/LifeCraft-Android.apk)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2563EB?style=for-the-badge)](LICENSE)
 
@@ -36,6 +37,8 @@ No account. No login. No cloud. Your data stays on your own device.
 - **Habits, goals and reviews**, a focus timer, points and insights.
 - **Daily prayers** (optional): can be switched off in Settings.
 - **Phone and PC sync** over your own Wi-Fi, encrypted. No server.
+- **Android widgets:** next up, today, tasks, travel tasks, habits, prayers and quick add, each with its own theme, colour and transparency.
+- **Android timer:** pause, save or cancel from the notification, a floating window, and a Live Update on Android 16 and newer.
 - **Your look:** light or dark theme (or the same as your device), and any app colour you like.
 - A clean layout: a labelled sidebar on PC, a bottom bar on the phone, and a home screen that shows what comes next.
 
@@ -44,7 +47,8 @@ No account. No login. No cloud. Your data stays on your own device.
 ### Windows (10 version 2004 or newer)
 
 Life Craft for Windows is published through the **Microsoft Store**. Updates arrive automatically.
-<!-- Add the Store link here after the app is approved. -->
+
+[**Get Life Craft from the Microsoft Store**](https://apps.microsoft.com/detail/9N5T831M7S7B)
 
 Uninstalling the Store app deletes its data. Use **Settings → Export** first; backups are saved in your Documents folder and stay.
 

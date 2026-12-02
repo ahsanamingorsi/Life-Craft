@@ -5,6 +5,7 @@
 @using Microsoft.Data.Sqlite
 @inject IJSRuntime JS
 @inject LifeOS.App.Services.AppUi Ui
+@inject LifeOS.App.Services.IPhoneFeatures Phone
 
 <div class="db">
     <div class="db-head">
@@ -77,6 +78,11 @@
     <SyncSettings />
 
     <ReminderSettings />
+
+    @if (Phone.Available)
+    {
+        <PhoneSettings />
+    }
 
     <section class="db-card">
         <div class="db-card-head">
@@ -210,6 +216,7 @@
     {
         color = value ?? "";
         await JS.InvokeVoidAsync("lifeosColor.set", color);
+        Phone.SaveAppColor(color);
     }
 
     private async Task SetTheme(string? mode)

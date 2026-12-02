@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_preview_card">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textStyle="bold" android:text="NEXT" android:textColor="#FF3FD884" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="17sp" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" android:textStyle="bold" android:text="Data Structures" android:textColor="#FFEDF5F1" android:layout_marginTop="8dp" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textStyle="bold" android:text="8:30 AM" android:textColor="#FFEDF5F1" android:layout_marginTop="6dp" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:text="Room 12" android:textColor="#FF99AFA3" android:layout_marginTop="4dp" />
+    </LinearLayout>
+</FrameLayout>

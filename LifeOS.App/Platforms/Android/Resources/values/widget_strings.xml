@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_settings_title">Widget settings</string>
+    <string name="widget_next_name">Next up</string>
+    <string name="widget_next_description">Your next class, trip or task</string>
+    <string name="widget_today_name">Today</string>
+    <string name="widget_today_description">Today\'s timeline</string>
+    <string name="widget_tasks_name">Tasks</string>
+    <string name="widget_tasks_description">Today\'s tasks, tick them here</string>
+    <string name="widget_travel_name">Travel tasks</string>
+    <string name="widget_travel_description">Things to do on the way</string>
+    <string name="widget_habits_name">Habits</string>
+    <string name="widget_habits_description">Today\'s habits</string>
+    <string name="widget_prayers_name">Prayers</string>
+    <string name="widget_prayers_description">Mark your five prayers</string>
+    <string name="widget_quick_name">Quick add</string>
+    <string name="widget_quick_description">Add a task, class or trip, or start the timer</string>
+</resources>

@@ -1,0 +1,15 @@
+@* What the phone's small floating window shows. It covers the app, which shrinks into that window. *@
+@implements IDisposable
+@inject LifeOS.App.Services.FocusTimer Timer
+
+<div class="pip @(Timer.IsRunning ? "running" : "") @(Timer.Display.Length > 5 ? "pip-long" : "")" role="region" aria-label="Timer">
+    <div class="pip-label">@(string.IsNullOrWhiteSpace(Timer.Label) ? (Timer.Mode == LifeOS.App.Services.TimerMode.Stopwatch ? "Stopwatch" : "Focus timer") : Timer.Label)</div>
+    <div class="pip-time lo-num" role="timer">@Timer.Display</div>
+    <div class="pip-status">@Timer.StatusText</div>
+</div>
+
+@code {
+    protected override void OnInitialized() => Timer.Changed += OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Timer.Changed -= OnChanged;
+}

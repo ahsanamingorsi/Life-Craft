@@ -86,7 +86,10 @@ public class BootReceiver : BroadcastReceiver
 {
     public override void OnReceive(Context? context, Intent? intent)
     {
-        if (context != null) ReminderAlarms.Restore(context);
+        if (context == null) return;
+        ReminderAlarms.Restore(context);
+        // The widgets' next-change alarm was lost too.
+        Widgets.WidgetUpdater.Request();
     }
 }
 

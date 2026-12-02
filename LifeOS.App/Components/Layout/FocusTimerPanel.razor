@@ -4,6 +4,7 @@
 @using Microsoft.EntityFrameworkCore
 @inject LifeOS.App.Services.FocusTimer Timer
 @inject LifeOS.App.Services.AppUi Ui
+@inject LifeOS.App.Services.IPhoneFeatures Phone
 @inject IServiceScopeFactory Scopes
 
 <div id="focusPanel" class="tp @(Timer.IsOpen ? "open" : "")" role="dialog" aria-label="Timer and stopwatch" aria-hidden="@(Timer.IsOpen ? "false" : "true")">
@@ -49,6 +50,11 @@
                 }
                 <button type="button" class="tp-btn" disabled="@(!Timer.IsActive)" @onclick="StopAndSave">@(countdown ? "Reset" : "Stop & save")</button>
             </div>
+
+            @if (Phone.HasFloatingTimer && Timer.IsActive)
+            {
+                <button type="button" class="tp-btn tp-btn-float" @onclick="Float">Show as floating window</button>
+            }
 
             @if (countdown)
             {
@@ -186,6 +192,13 @@
         if (kind == "Free") { Timer.SetTarget("Free", null, ""); return; }
         var o = opts.FirstOrDefault(x => x.Kind == kind && x.Id == id);
         Timer.SetTarget(kind, id, o?.Text ?? "");
+    }
+
+    private void Float()
+    {
+        // Close the panel first, so it is not in the way when the window is opened again.
+        Timer.Close();
+        Phone.FloatTimer();
     }
 
     private void StopAndSave()

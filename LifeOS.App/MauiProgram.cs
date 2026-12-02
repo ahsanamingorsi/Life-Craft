@@ -53,6 +53,13 @@ public static class MauiProgram
 		builder.Services.AddSingleton<ReminderScheduler>();
 		builder.Services.AddSingleton<ReminderService>();
 
+		// Widgets, floating timer and live notifications exist on the phone only.
+#if ANDROID
+		builder.Services.AddSingleton<IPhoneFeatures, AndroidPhoneFeatures>();
+#else
+		builder.Services.AddSingleton<IPhoneFeatures, NoPhoneFeatures>();
+#endif
+
 		// One-time install count (only if the user allowed it).
 		builder.Services.AddSingleton<InstallCounter>();
 
@@ -73,6 +80,9 @@ public static class MauiProgram
 		// Create the database on first run, or update it to the newest version.
 		using (var scope = app.Services.CreateScope())
 			SqliteDatabase.Migrate(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+
+		// Creating it connects widgets and the floating timer to the app's changes.
+		app.Services.GetRequiredService<IPhoneFeatures>();
 
 		app.Services.GetRequiredService<ReminderService>().Start();
 		app.Services.GetRequiredService<InstallCounter>().Start();

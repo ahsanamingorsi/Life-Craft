@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_preview_card">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="16sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textStyle="bold" android:text="Habits" android:textColor="#FFEDF5F1" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:text="2 of 4 done" android:textColor="#FF99AFA3" android:layout_marginTop="3dp" android:layout_marginBottom="6dp" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textStyle="bold" android:text="Exercise" android:textColor="#FFEDF5F1" android:background="@drawable/widget_preview_box" android:padding="10dp" android:layout_marginTop="5dp" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textStyle="bold" android:text="Drink water   3 of 8" android:textColor="#FFEDF5F1" android:background="@drawable/widget_preview_box" android:padding="10dp" android:layout_marginTop="5dp" />
+    </LinearLayout>
+</FrameLayout>

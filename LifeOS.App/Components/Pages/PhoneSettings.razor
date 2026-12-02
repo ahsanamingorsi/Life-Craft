@@ -1,0 +1,77 @@
+@* Settings that exist on the phone only: the floating timer, live notifications and home screen widgets. *@
+@using LifeOS.App.Services
+@implements IDisposable
+@inject IPhoneFeatures Phone
+@inject AppUi Ui
+
+<section class="db-card">
+    <h2 class="db-h2">Timer</h2>
+    @if (Phone.HasFloatingTimer)
+    {
+        <label class="lo-check-label"><input type="checkbox" checked="@Phone.FloatAutomatically" @onchange="e => Phone.FloatAutomatically = e.Value is true" /> <strong>Floating window when you leave the app</strong></label>
+        <p class="db-muted db-tiny" style="margin:0;">While the timer or stopwatch runs, it stays on the screen in a small window. Closing the window does not stop the timer.</p>
+    }
+    else
+    {
+        <p class="db-muted db-small" style="margin:0;">This phone does not support floating windows. The timer still shows in the notifications.</p>
+    }
+    @if (Phone.HasLiveNotifications)
+    {
+        @if (Phone.LiveNotificationsAllowed)
+        {
+            <p class="db-muted db-tiny" style="margin:0;">Live notifications are allowed: the running timer can appear in the status bar and on the lock screen.</p>
+        }
+        else
+        {
+            <p class="db-muted db-small" style="margin:0;">Live notifications are off, so the timer cannot appear in the status bar or the Now Bar.</p>
+            <button type="button" class="lo-btn" @onclick="Phone.OpenLiveNotificationSettings">Allow live notifications</button>
+        }
+    }
+</section>
+
+<section class="db-card">
+    <h2 class="db-h2">Home screen widgets</h2>
+    <p class="db-muted db-small" style="margin:0;">@(Phone.CanPinWidgets
+        ? "Add a widget here, or touch and hold your home screen and choose Widgets. Each widget has its own settings button."
+        : "Touch and hold your home screen, choose Widgets and find Life Craft. Each widget has its own settings button.")</p>
+    @foreach (var w in Widgets)
+    {
+        var widget = w;
+        <div class="ph-widget">
+            <div><strong>@widget.Name</strong><span class="db-muted db-small">@widget.Hint</span></div>
+            @if (Phone.CanPinWidgets)
+            {
+                <button type="button" class="lo-btn lo-btn-sm" aria-label="Add the @widget.Name widget" @onclick="() => Add(widget.Kind)">Add</button>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private static readonly (WidgetKind Kind, string Name, string Hint)[] Widgets =
+    {
+        (WidgetKind.NextUp, "Next up", "Your next class, trip or task"),
+        (WidgetKind.Today, "Today", "Today's timeline"),
+        (WidgetKind.Tasks, "Tasks", "Today's tasks, tick them there"),
+        (WidgetKind.Travel, "Travel tasks", "Things to do on the way"),
+        (WidgetKind.Habits, "Habits", "Today's habits"),
+        (WidgetKind.Prayers, "Prayers", "Mark your five prayers"),
+        (WidgetKind.QuickAdd, "Quick add", "Task, class, trip and timer buttons"),
+    };
+
+    private System.Threading.Timer? refresh;
+
+    // The user can change the live notification permission on the phone's own page and come back.
+    protected override void OnInitialized()
+    {
+        if (Phone.HasLiveNotifications)
+            refresh = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+    }
+
+    private void Add(WidgetKind kind)
+    {
+        if (!Phone.PinWidget(kind)) Ui.Toast("Add it from your home screen: touch and hold, then Widgets.");
+    }
+
+    public void Dispose() => refresh?.Dispose();
+}

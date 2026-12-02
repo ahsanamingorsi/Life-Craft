@@ -4,6 +4,7 @@
 @inject IJSRuntime JS
 @inject LifeOS.App.Services.FocusTimer Timer
 @inject LifeOS.App.Services.AppUi Ui
+@inject LifeOS.App.Services.IPhoneFeatures Phone
 @inject IServiceScopeFactory Scopes
 @using LifeOS.App.Services
 @using LifeOS.MVC.Data
@@ -157,6 +158,11 @@ else if (userName != null)
 <MiniTimer />
 <FormHost />
 <ToastHost />
+
+@if (Phone.InFloatingWindow)
+{
+    <FloatingTimer />
+}
 }
 
 @code {
@@ -250,12 +256,44 @@ else if (userName != null)
         Timer.Changed += OnTimerChanged;
         Timer.Logged += OnTimerLogged;
         Nav.LocationChanged += OnLocationChanged;
+        Phone.FloatingChanged += OnFloatingChanged;
+        LaunchRequests.Arrived += OnLaunchRequest;
     }
 
     private void OnTimerLogged(string message) => InvokeAsync(() => { Ui.Toast(message); Ui.NotifyDataChanged(); });
 
+    private void OnFloatingChanged() => InvokeAsync(StateHasChanged);
+    private void OnLaunchRequest() => InvokeAsync(StateHasChanged);
+
+    /// <summary>The pages and popups exist (not the loading or welcome screen).</summary>
+    private bool ready;
+
+    /// <summary>Opens what a widget asked for, once the page can show it.</summary>
+    private void OpenRequested()
+    {
+        if (!ready || LaunchRequests.Take() is not { } request) return;
+        quickOpen = false;
+        navOpen = false;
+        if (request.What != "timer" && Timer.IsOpen) Timer.Close();
+        switch (request.What)
+        {
+            case "page": Nav.NavigateTo(request.Name); break;
+            case "form": Ui.Open(request.Name); break;
+            case "edit": TaskActions.Edit(Ui, request.Name, request.Id, DateTime.Today); break;
+            case "timer": if (!Timer.IsOpen) Timer.Toggle(); break;
+        }
+        StateHasChanged();
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // The popups register themselves while the page is first drawn, so requests are opened after that.
+        bool pagesShown = userName != null && !needsGate;
+        if (pagesShown)
+        {
+            ready = true;
+            OpenRequested();
+        }
         if (!firstRender) return;
         try
         {
@@ -263,6 +301,8 @@ else if (userName != null)
             await JS.InvokeVoidAsync("lifeosUi.registerShortcuts", shortcutRef);
             dark = await JS.InvokeAsync<string>("lifeosTheme.get") == "dark";
             collapsed = await JS.InvokeAsync<string?>("lifeosUi.getFlag", "nav") == "collapsed";
+            // The widgets use the app colour too.
+            if (Phone.Available) Phone.SaveAppColor(await JS.InvokeAsync<string>("lifeosColor.get"));
             StateHasChanged();
         }
         catch (JSException) { }
@@ -316,5 +356,7 @@ else if (userName != null)
         Timer.Changed -= OnTimerChanged;
         Timer.Logged -= OnTimerLogged;
         Nav.LocationChanged -= OnLocationChanged;
+        Phone.FloatingChanged -= OnFloatingChanged;
+        LaunchRequests.Arrived -= OnLaunchRequest;
     }
 }

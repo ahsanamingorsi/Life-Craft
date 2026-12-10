@@ -1,6 +1,7 @@
 @inherits OwningComponentBase
 @using LifeOS.MVC.Data
 @using LifeOS.MVC.Models
+@using LifeOS.MVC.Services
 @using Microsoft.EntityFrameworkCore
 @inject LifeOS.App.Services.AppUi Ui
 
@@ -46,6 +47,14 @@
                 </div>
             </div>
             <label class="lo-check-label"><input type="checkbox" @bind="isMit" /> One of today's 3 most important things</label>
+            @if (locked && (removing || Changed))
+            {
+                <div class="lo-field">
+                    <label for="pi-why" class="lo-label">Today's plan is locked. Why are you changing it?</label>
+                    <textarea id="pi-why" class="lo-input sy-reason" maxlength="500" placeholder="Write the real reason" @bind="reason" @bind:event="oninput"></textarea>
+                    <span class="db-muted db-small">At least @DaySystem.MinReasonLength letters. It is saved with this day.</span>
+                </div>
+            }
         </div>
     </ChildContent>
     <Footer>
@@ -79,6 +88,13 @@
     private string start = "";
     private string end = "";
     private bool isMit;
+    /// <summary>This item is one of today's locked must-do things.</summary>
+    private bool locked, removing;
+    private string reason = "", oldTitle = "", oldKind = "Free";
+    private int oldSourceId;
+
+    /// <summary>The promise changes: no longer a must-do, or a different thing.</summary>
+    private bool Changed => !isMit || (title ?? "").Trim() != oldTitle || kind != oldKind || sourceId != oldSourceId;
     private List<Opt> options = new();
 
     protected override async Task OnParametersSetAsync()
@@ -98,6 +114,7 @@
     private async Task LoadAsync()
     {
         error = null;
+        locked = false; removing = false; reason = "";
         kind = "Free"; sourceId = 0; title = ""; start = ""; end = ""; options = new();
         isMit = AsMit == 1;
         day = DayKey == 0 ? DateTime.Today
@@ -112,6 +129,8 @@
         title = p.Title; isMit = p.IsMit;
         start = ToTime(p.StartMinutes); end = ToTime(p.EndMinutes);
         kind = p.SourceKind; sourceId = p.SourceId ?? 0;
+        oldTitle = p.Title.Trim(); oldKind = kind; oldSourceId = sourceId;
+        locked = p.IsMit && p.Date == DateTime.Today && await DayFlow.MorningDoneAsync(db, DateTime.Today);
         if (kind != "Free") await LoadOptionsAsync(db);
     }
 
@@ -167,6 +186,8 @@
         int? s = FromTime(start), e = FromTime(end);
         if (e != null && s == null) { error = "Add a start time too."; return; }
         if (s != null && e != null && e <= s) { error = "End time must be after start time."; return; }
+        removing = false;
+        if (locked && Changed && !DayFlow.IsReason(reason)) { error = "Your plan is locked. Write why you are changing it."; return; }
 
         busy = true;
         try
@@ -189,6 +210,7 @@
                 row = await db.PlanItems.FindAsync(ItemId);
                 if (row == null) { error = "This item no longer exists."; return; }
             }
+            if (locked && Changed) DayFlow.LogChange(db, DateTime.Today, oldTitle, reason);
             row.Title = title; row.IsMit = isMit; row.StartMinutes = s; row.EndMinutes = e;
             row.SourceKind = kind; row.SourceId = kind == "Free" ? null : sourceId;
             await db.SaveChangesAsync();
@@ -201,13 +223,20 @@
 
     private async Task Delete()
     {
+        removing = true;
+        if (locked && !DayFlow.IsReason(reason)) { error = "Your plan is locked. Write why you are removing it."; return; }
         busy = true;
         try
         {
             using var scope = ScopedServices.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var row = await db.PlanItems.FindAsync(ItemId);
-            if (row != null) { db.PlanItems.Remove(row); await db.SaveChangesAsync(); }
+            if (row != null)
+            {
+                if (locked) DayFlow.LogChange(db, DateTime.Today, oldTitle, reason);
+                db.PlanItems.Remove(row);
+                await db.SaveChangesAsync();
+            }
             Ui.Toast("Removed from plan");
             Ui.NotifyDataChanged();
             await OnSaved.InvokeAsync();

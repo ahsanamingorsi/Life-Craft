@@ -1,5 +1,7 @@
 using LifeOS.MVC.Data;
+using LifeOS.MVC.Models;
 using LifeOS.MVC.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace LifeOS.App.Services
 {
@@ -84,6 +86,14 @@ namespace LifeOS.App.Services
             var s = await SettingsStore.AllAsync(db);
             bool On(string key, bool fallback = true) => (s.TryGetValue(key, out var v) ? v : fallback ? "1" : "0") == "1";
             var result = new List<ScheduledReminder>();
+            string Level(string group) => s.TryGetValue(DaySystem.LevelKey(group), out var v) ? v : SystemLevel.Strict;
+
+            // Check-in: asks when the time of the thing you started is over. Part of strict alarms, so it does not need reminders on.
+            if (On(StrictAlarmPlan.EnabledKey, false)
+                && (await DaySystem.BuildAsync(db, now.Date, now)).Active is { } active
+                && now.Date.AddMinutes(active.End) > now.AddSeconds(5))
+                result.Add(new ScheduledReminder($"checkin-{active.Key}", now.Date.AddMinutes(active.End), "Time is up", $"Did you finish {active.Title}?"));
+
             if (!On(ReminderKeys.Master, false)) return result;
             int lead = s.TryGetValue(ReminderKeys.Lead, out var text) && int.TryParse(text, out var n) ? Math.Clamp(n, 0, 120) : ReminderKeys.DefaultLead;
 
@@ -91,7 +101,7 @@ namespace LifeOS.App.Services
                 foreach (var item in day.Open)
                 {
                     var key = item.Kind switch { "Class" => ReminderKeys.ClassOn, "Travel" => ReminderKeys.TravelOn, _ => ReminderKeys.BlockOn };
-                    if (!On(key)) continue;
+                    if (!On(key) || Level(item.Kind switch { "Class" => "Class", "Travel" => "Travel", _ => "Task" }) == SystemLevel.Off) continue;
                     var at = day.Date.AddMinutes(item.Start - lead);
                     if (at <= now.AddSeconds(5)) continue;
 
@@ -101,6 +111,19 @@ namespace LifeOS.App.Services
                     if (item.Kind == "Class" && item.Detail.Length > 0) body += " · " + item.Detail;
                     result.Add(new ScheduledReminder($"{day.Date:yyyyMMdd}-{item.Key}", at, title, body));
                 }
+
+            // Soft routines get a normal notification at their start. Strict ones have the alarm instead.
+            var soft = (await db.Routines.AsNoTracking().ToListAsync()).Where(r => r.Level == SystemLevel.Soft).ToList();
+            for (int i = 0; i < DaysAhead; i++)
+            {
+                var date = now.Date.AddDays(i);
+                foreach (var r in soft.Where(r => TimelineService.OnWeekday(r.DaysMask, date)))
+                {
+                    var at = date.AddMinutes(r.StartMinutes);
+                    if (at > now.AddSeconds(5))
+                        result.Add(new ScheduledReminder($"{date:yyyyMMdd}-routine-{r.Id}", at, r.Title, $"Routine · {TimeText.Of(r.StartMinutes)}"));
+                }
+            }
 
             return result.OrderBy(r => r.At).Take(MaxReminders).ToList();
         }

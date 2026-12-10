@@ -1,0 +1,154 @@
+@page "/system"
+@inherits OwningComponentBase
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Models
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@using Microsoft.EntityFrameworkCore
+@inject AppUi Ui
+
+<div class="sy">
+    <header>
+        <span class="sy-label">Set it once</span>
+        <h1 class="sy-h1">Your system</h1>
+        <p class="sy-muted">These rules build every day by themselves. Tap Strict, Soft or Off to change how hard a rule pushes.</p>
+    </header>
+
+    <section class="sy-panel" aria-labelledby="routinesTitle">
+        <div class="sy-head">
+            <h2 id="routinesTitle" class="sy-label">Your routines</h2>
+            <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("routine")'><Icon Name="plus" /> New routine</button>
+        </div>
+        @if (routines.Count == 0)
+        {
+            <span class="sy-muted">No routines yet. Add the things you want to do at the same time again and again, like waking up, gym or sleep.</span>
+        }
+        else
+        {
+            <div class="sy-rules">
+                @foreach (var r in routines)
+                {
+                    var routine = r;
+                    <div class="sy-rule" @key="routine.Id">
+                        <strong class="sy-rule-time lo-num">@TimeText.Of(routine.StartMinutes)</strong>
+                        <button type="button" class="sy-rule-name" aria-label="Edit @routine.Title" @onclick='() => Ui.Open("routine", routine.Id)'>
+                            <strong><i style="background:@SystemColors.Of(routine.Area)" aria-hidden="true"></i>@routine.Title</strong>
+                            <span>@DaysText(routine.DaysMask) · @TimeText.Duration(routine.DurationMinutes) · @routine.Area · Edit</span>
+                        </button>
+                        <button type="button" class="sy-level is-@routine.Level.ToLowerInvariant()" aria-label="@routine.Title is @routine.Level. Change" @onclick="() => CycleRoutine(routine)">@routine.Level</button>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="sy-panel" aria-labelledby="dataTitle">
+        <h2 id="dataTitle" class="sy-label">From your own data</h2>
+        <div class="sy-rules">
+            @foreach (var g in Groups)
+            {
+                var group = g;
+                var level = LevelOf(group.Key);
+                <div class="sy-rule" @key="group.Key">
+                    <span class="sy-rule-time" style="color:@SystemColors.Of(group.Area)" aria-hidden="true"><Icon Name="@group.Icon" /></span>
+                    <a class="sy-rule-name" href="@group.Href">
+                        <strong>@group.Name</strong>
+                        <span>@group.Hint</span>
+                    </a>
+                    <button type="button" class="sy-level is-@level.ToLowerInvariant()" aria-label="@group.Name is @level. Change" @onclick="() => CycleGroup(group.Key)">@level</button>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="sy-panel">
+        <h2 class="sy-label">What the three levels mean</h2>
+        <p><strong>Strict:</strong> full-screen alarm, only @DaySystem.MaxSnoozes snoozes of @DaySystem.SnoozeMinutes minutes, skipping needs a written reason. It counts in your day score.</p>
+        <p><strong>Soft:</strong> only a normal notification. It does not count in your score.</p>
+        <p><strong>Off:</strong> no reminder at all.</p>
+        @if (!alarmsOn)
+        {
+            <p style="color:var(--sy-alarm)">Strict alarms are switched off on this device, so nothing rings. <a class="sy-link" href="settings">Turn them on in Settings</a></p>
+        }
+    </section>
+</div>
+
+@code {
+    private record Group(string Key, string Name, string Hint, string Icon, string Area, string Href);
+
+    private List<Routine> routines = new();
+    private Dictionary<string, string> settings = new();
+    private bool prayers = true, alarmsOn = true;
+
+    private IEnumerable<Group> Groups
+    {
+        get
+        {
+            if (prayers)
+                yield return new("Prayer", "Five prayers", string.Join(" · ", Enumerable.Range(0, 5).Select(i => TimeText.Of(PrayerSchedule.Start(settings, i)))) + " · change in Settings", "spiritual", "Prayer", "settings");
+            yield return new("Class", "University classes", "From your timetable", "university", "University", "university");
+            yield return new("Travel", "Travel", "Your trips", "travel", "Travel", "travel");
+            yield return new("Task", "Tasks with a time", "Tasks and plan blocks that have a start time", "tasks", "Work", "tasks");
+        }
+    }
+
+    private string LevelOf(string group) => settings.GetValueOrDefault(DaySystem.LevelKey(group), SystemLevel.Strict);
+
+    private static string Next(string level) => level switch
+    {
+        SystemLevel.Strict => SystemLevel.Soft,
+        SystemLevel.Soft => SystemLevel.Off,
+        _ => SystemLevel.Strict,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Ui.DataChanged += OnDataChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        routines = await db.Routines.AsNoTracking().OrderBy(r => r.StartMinutes).ThenBy(r => r.Title).ToListAsync();
+        settings = await SettingsStore.AllAsync(db);
+        prayers = await Features.PrayersOnAsync(db);
+        alarmsOn = await StrictAlarmPlan.IsOnAsync(db);
+    }
+
+    private async Task CycleGroup(string group)
+    {
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await SettingsStore.SetAsync(db, DaySystem.LevelKey(group), Next(LevelOf(group)));
+        Ui.NotifyDataChanged();
+    }
+
+    private async Task CycleRoutine(Routine routine)
+    {
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var row = await db.Routines.FindAsync(routine.Id);
+        if (row == null) return;
+        row.Level = Next(row.Level);
+        await db.SaveChangesAsync();
+        Ui.NotifyDataChanged();
+    }
+
+    private static string DaysText(int mask) => mask switch
+    {
+        127 => "Every day",
+        31 => "Mon to Fri",
+        96 => "Weekend",
+        _ => string.Join(", ", TaskService.WeekDays.Where(w => (mask & w.Bit) != 0).Select(w => w.Short)),
+    };
+
+    private void OnDataChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) Ui.DataChanged -= OnDataChanged;
+        base.Dispose(disposing);
+    }
+}

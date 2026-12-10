@@ -30,7 +30,7 @@ else if (userName != null)
     @* Desktop: a narrow menu with the main places. Every other page is on "Areas". *@
     <nav class="side" aria-label="Main">
         <a class="side-brand" href="" aria-label="Life Craft home"><img src="images/logo.png" alt="" /></a>
-        @foreach (var item in MainItems)
+        @foreach (var item in RailItems)
         {
             <NavLink class="rail-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
                 <Icon Name="@item.Icon" /><span>@item.Text</span>
@@ -146,6 +146,7 @@ else if (userName != null)
 <FocusTimerPanel />
 <MiniTimer />
 <FormHost />
+<SystemFlows />
 <ToastHost />
 
 @if (Phone.InFloatingWindow)
@@ -161,17 +162,23 @@ else if (userName != null)
 
     private static readonly NavGroup[] Groups =
     {
-        new("Today", new NavItem[] { new("", "Now", "clock"), new("day", "My day", "calendar"), new("areas", "Areas", "dashboard"), new("plan", "Daily plan", "calendar"), new("planner", "Planner", "clock"), new("tasks", "Tasks", "tasks") }),
+        new("Today", new NavItem[] { new("", "Now", "clock"), new("day", "My day", "calendar"), new("system", "System", "settings"), new("areas", "Areas", "dashboard"), new("plan", "Daily plan", "calendar"), new("planner", "Planner", "clock"), new("tasks", "Tasks", "tasks") }),
         new("University", new NavItem[] { new("university", "University", "university"), new("travel", "Travel", "travel"), new("studies", "Studies", "studies"), new("skills", "Skills", "skills") }),
         new("Work", new NavItem[] { new("projects", "Projects", "projects"), new("jobs", "Jobs", "jobs") }),
         new("Life", new NavItem[] { new("habits", "Habits", "flame"), new("spiritual", "Spiritual", "spiritual"), new("goals", "Goals", "goals"), new("review", "Review", "review") }),
         new("More", new NavItem[] { new("overview", "Overview", "dashboard"), new("links", "Links", "links"), new("insights", "Insights", "sparkle"), new("analytics", "Analytics", "analytics"), new("settings", "Settings", "settings"), new("about", "About", "note") }),
     };
 
-    // The desktop menu and the phone's bottom bar: Now, My day, [add], Areas, Review.
+    // The phone's bottom bar: Now, My day, [add], Areas, Review. On the phone, System is on "Areas".
     private static readonly NavItem[] MainItems =
     {
         new("", "Now", "clock"), new("day", "My day", "calendar"), new("areas", "Areas", "dashboard"), new("review", "Review", "review"),
+    };
+
+    // The desktop menu has room for System too.
+    private static readonly NavItem[] RailItems =
+    {
+        MainItems[0], MainItems[1], new("system", "System", "system"), MainItems[2], MainItems[3],
     };
 
     private static readonly QuickItem[] QuickItems =

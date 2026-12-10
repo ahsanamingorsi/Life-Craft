@@ -51,8 +51,8 @@ namespace LifeOS.MVC.Sync
             [typeof(BlockRecord)] = ("SourceKind", "SourceId"),
         };
 
-        /// <summary>Kinds that point at no row (a prayer), so they keep their name when merged.</summary>
-        public static bool IsRowless(string? kind) => kind == "Prayer";
+        /// <summary>Kinds that point at no row (a prayer, a changed plan), so they keep their name when merged.</summary>
+        public static bool IsRowless(string? kind) => kind is "Prayer" or "PlanChange";
 
         public static Type? TypeForKind(string? kind) => kind switch
         {

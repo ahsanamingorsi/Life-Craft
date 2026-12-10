@@ -1,0 +1,151 @@
+@* Morning start: see the day, choose 3 must-do things, start. *@
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@inject IServiceScopeFactory Scopes
+@inject AppUi Ui
+
+<GlassModal Open="@(Open && plan != null)" Title="@Heading" Subtitle="@($"Step {step} of 3")" OnClose="OnClose">
+    <ChildContent>
+        @if (plan != null)
+        {
+            <div class="wz-steps" aria-hidden="true">
+                @for (int i = 1; i <= 3; i++) { <span class="wz-dot @(i == step ? "on" : i < step ? "done" : "")"></span> }
+            </div>
+
+            @if (step == 1)
+            {
+                <p class="sy-muted">Today the system has planned:</p>
+                <div class="sy-tiles">
+                    <div><strong class="lo-num">@plan.Classes</strong><span>@(plan.Classes == 1 ? "class" : "classes")</span></div>
+                    <div><strong class="lo-num">@plan.Prayers</strong><span>prayers</span></div>
+                    <div><strong class="lo-num">@Hours(plan.WorkMinutes)</strong><span>tasks with a time</span></div>
+                    <div><strong class="lo-num">@Hours(plan.RoutineMinutes)</strong><span>routines</span></div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(plan.LastNote))
+                {
+                    <div class="lo-flash"><strong>You wanted to do better:</strong> @plan.LastNote</div>
+                }
+            }
+            else if (step == 2)
+            {
+                <p class="sy-muted">Pick only 3 must-do things. These protect your streak.@(plan.Locked ? " Your plan is locked: removing one needs a reason." : "")</p>
+                <div class="sy-picks">
+                    @foreach (var c in choices)
+                    {
+                        var choice = c;
+                        bool on = chosen.Contains(choice.Key);
+                        <button type="button" class="sy-pick" aria-pressed="@(on ? "true" : "false")" disabled="@(!on && chosen.Count >= DayFlow.MustDoCount)" @onclick="() => Pick(choice)">
+                            <span><strong>@choice.Title</strong>@if (choice.Detail.Length > 0) { <small>@choice.Detail</small> }</span>
+                            <span class="sy-pick-mark" aria-hidden="true">@(on ? "✓" : "")</span>
+                        </button>
+                    }
+                </div>
+                <div class="sy-add">
+                    <label class="lo-visually-hidden" for="mustNew">Another must-do</label>
+                    <input id="mustNew" class="lo-input" maxlength="200" placeholder="Something else…" @bind="typed" @bind:event="oninput" />
+                    <button type="button" class="lo-btn" disabled="@(typed.Trim().Length == 0 || chosen.Count >= DayFlow.MustDoCount)" @onclick="AddTyped">Add</button>
+                </div>
+            }
+            else
+            {
+                <p class="sy-muted">This is your promise for today. @(plan.Locked ? "" : "After this, the plan is locked: to change it you must write a reason.")</p>
+                int n = 0;
+                @foreach (var c in Picked)
+                {
+                    <div class="sy-must"><i>@(++n)</i><span>@c.Title</span></div>
+                }
+                @if (NeedsReason)
+                {
+                    <div class="lo-field">
+                        <label class="lo-label" for="mustWhy">Why are you changing your plan?</label>
+                        <textarea id="mustWhy" class="lo-input sy-reason" maxlength="500" placeholder="Write the real reason" @bind="reason" @bind:event="oninput"></textarea>
+                        <span class="sy-muted">At least @DaySystem.MinReasonLength letters. It is saved with this day.</span>
+                    </div>
+                }
+            }
+        }
+    </ChildContent>
+    <Footer>
+        @if (step == 1)
+        {
+            <button type="button" class="lo-btn" @onclick="OnClose">Not now</button>
+            <button type="button" class="lo-btn lo-btn-primary" @onclick="() => step = 2">Next</button>
+        }
+        else if (step == 2)
+        {
+            <button type="button" class="lo-btn" @onclick="() => step = 1">Back</button>
+            <button type="button" class="lo-btn lo-btn-primary" disabled="@(chosen.Count < DayFlow.MustDoCount)" @onclick="() => step = 3">@chosen.Count/@DayFlow.MustDoCount chosen · Next</button>
+        }
+        else
+        {
+            <button type="button" class="lo-btn" disabled="@busy" @onclick="() => step = 2">Back</button>
+            <button type="button" class="lo-btn lo-btn-primary" disabled="@(busy || (NeedsReason && !DayFlow.IsReason(reason)))" @onclick="Save">@(plan?.Locked == true ? "Save my plan" : "I will do these. Start my day")</button>
+        }
+    </Footer>
+</GlassModal>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private MorningPlan? plan;
+    private List<MustChoice> choices = new();
+    /// <summary>Keys of the chosen ones.</summary>
+    private readonly HashSet<string> chosen = new();
+    private string typed = "", name = "", reason = "";
+    private int step = 1;
+    private bool wasOpen, busy;
+
+    private string Heading => name.Length > 0 ? "Good morning, " + name : "Good morning";
+    private IEnumerable<MustChoice> Picked => choices.Where(c => chosen.Contains(c.Key));
+    private bool NeedsReason => plan is { Locked: true } && plan.Chosen.Any(key => !chosen.Contains(key));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        bool opening = Open && !wasOpen;
+        wasOpen = Open;
+        if (!opening) return;
+
+        step = 1; typed = ""; reason = ""; busy = false; plan = null;
+        using var scope = Scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        name = await UserProfile.GetNameAsync(db);
+        plan = await DayFlow.MorningAsync(db, DateTime.Today, DateTime.Now);
+        choices = plan.Choices.ToList();
+        chosen.Clear();
+        foreach (var key in plan.Chosen.Take(DayFlow.MustDoCount)) chosen.Add(key);
+    }
+
+    private void Pick(MustChoice choice)
+    {
+        if (!chosen.Remove(choice.Key) && chosen.Count < DayFlow.MustDoCount) chosen.Add(choice.Key);
+    }
+
+    private void AddTyped()
+    {
+        var title = typed.Trim();
+        if (title.Length == 0 || chosen.Count >= DayFlow.MustDoCount) return;
+        var choice = new MustChoice(DayFlow.NewKind, null, title);
+        if (!choices.Any(c => c.Key == choice.Key)) choices.Add(choice);
+        chosen.Add(choice.Key);
+        typed = "";
+    }
+
+    private async Task Save()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            using var scope = Scopes.CreateScope();
+            if (!await DayFlow.SaveMustDoAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), DateTime.Today, Picked.ToList(), reason)) return;
+            Ui.Toast(plan?.Locked == true ? "Plan saved." : "Day locked. Let's go.");
+            await OnClose.InvokeAsync();
+            Ui.NotifyDataChanged();
+        }
+        finally { busy = false; }
+    }
+
+    private static string Hours(int minutes) => minutes == 0 ? "0" : TimeText.Duration(minutes);
+}

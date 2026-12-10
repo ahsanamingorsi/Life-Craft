@@ -1,0 +1,99 @@
+@* Night shutdown: see how the day went, move what is left to tomorrow, sleep. *@
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@inject IServiceScopeFactory Scopes
+@inject AppUi Ui
+
+<GlassModal Open="@(Open && day != null)" Title="@($"Your day: {day?.Score}%")" Subtitle="@Summary" OnClose="OnClose">
+    <ChildContent>
+        @if (day != null)
+        {
+            @if (items.Count == 0)
+            {
+                <p>Everything is finished. Great day.</p>
+            }
+            else
+            {
+                <div class="sy-open">
+                    @foreach (var item in items)
+                    {
+                        <div class="sy-open-row">
+                            <span>@item.Title</span>
+                            <span class="sy-tag" style="--c:@(item.Moves ? "var(--sy-work)" : "var(--sy-alarm)")">@(item.Moves ? "Goes to tomorrow" : "Not done")</span>
+                        </div>
+                    }
+                </div>
+            }
+
+            <div class="lo-field">
+                <span class="lo-label" id="nightMood">How was your day?</span>
+                <div class="sy-moods" role="group" aria-labelledby="nightMood">
+                    @for (int m = 1; m <= 5; m++)
+                    {
+                        int value = m;
+                        <button type="button" class="lo-btn lo-btn-sm @(mood == value ? "lo-btn-primary" : "")" aria-pressed="@(mood == value ? "true" : "false")" @onclick="() => mood = value">@Moods[value - 1]</button>
+                    }
+                </div>
+            </div>
+            <div class="lo-field">
+                <label class="lo-label" for="nightNote">One thing to do better tomorrow</label>
+                <textarea id="nightNote" class="lo-input sy-reason" maxlength="500" placeholder="You will see it in the morning" @bind="note" @bind:event="oninput"></textarea>
+            </div>
+            <button type="button" class="sy-link sy-link-btn" @onclick="LongForm">Write more (wins, gratitude, tomorrow's top 3)</button>
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="lo-btn" disabled="@busy" @onclick="OnClose">Not yet</button>
+        <button type="button" class="lo-btn lo-btn-primary" disabled="@busy" @onclick="CloseDay">Close the day</button>
+    </Footer>
+</GlassModal>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private static readonly string[] Moods = { "Hard", "Low", "Okay", "Good", "Great" };
+
+    private SystemDay? day;
+    private List<OpenItem> items = new();
+    private int mood;
+    private string note = "";
+    private bool wasOpen, busy;
+
+    private string Summary => day == null ? "" : $"{day.Done} done · {day.Skipped} skipped · {items.Count} still open";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        bool opening = Open && !wasOpen;
+        wasOpen = Open;
+        if (!opening) return;
+
+        day = null; note = ""; mood = 0; busy = false;
+        using var scope = Scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        items = await DayFlow.OpenItemsAsync(db, DateTime.Today, DateTime.Now);
+        day = await DaySystem.BuildAsync(db, DateTime.Today, DateTime.Now);
+    }
+
+    private async Task CloseDay()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            using var scope = Scopes.CreateScope();
+            int moved = await DayFlow.CloseDayAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), DateTime.Today, DateTime.Now, mood, note);
+            Ui.Toast(moved == 0 ? "Day closed. Rest well." : $"Day closed. {moved} moved to tomorrow. Rest well.");
+            await OnClose.InvokeAsync();
+            Ui.NotifyDataChanged();
+        }
+        finally { busy = false; }
+    }
+
+    private async Task LongForm()
+    {
+        await OnClose.InvokeAsync();
+        Ui.Open("shutdown");
+    }
+}

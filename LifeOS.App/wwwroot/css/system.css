@@ -111,3 +111,56 @@
     .sy-acts { grid-column: 3; justify-content: flex-start; }
     .sy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ── morning start, check-in and night shutdown ── */
+.sy-prompt { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-color: var(--lo-primary); }
+.sy-prompt strong { display: block; }
+.sy-prompt .lo-btn { min-height: 44px; }
+.sy-link-btn { background: none; border: 0; padding: 8px 0; cursor: pointer; text-align: left; align-self: flex-start; font: inherit; font-weight: 700; }
+.sy-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.sy-tiles div { padding: 14px; border-radius: 14px; background: var(--lo-surface-2); }
+.sy-tiles strong { display: block; font-size: 22px; }
+.sy-picks { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.sy-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 14px; border-radius: 12px; border: 2px solid transparent; background: var(--lo-surface-2); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sy-pick strong { display: block; }
+.sy-pick small { opacity: .75; }
+.sy-pick[aria-pressed="true"] { border-color: var(--lo-primary); }
+.sy-pick:disabled { opacity: .45; cursor: default; }
+.sy-pick-mark { font-weight: 800; color: var(--lo-primary); }
+.sy-add { display: flex; gap: 8px; }
+.sy-add .lo-input { flex: 1; min-width: 0; }
+.sy-answers { display: flex; flex-direction: column; gap: 10px; }
+.sy-answers .lo-btn { min-height: 48px; justify-content: center; }
+.sy-open { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow: auto; margin-bottom: 14px; }
+.sy-open-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--lo-surface-2); }
+.sy-open-row .sy-tag { flex: none; }
+.sy-moods { display: flex; gap: 8px; flex-wrap: wrap; }
+.sy-moods .lo-btn { min-height: 44px; }
+
+/* ── System: the rules ── */
+.sy-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sy-head h2, h2.sy-label { margin: 0; }
+.sy-head .lo-btn { min-height: 44px; }
+.sy-panel p { margin: 0; }
+.sy-rules { display: flex; flex-direction: column; }
+.sy-rule { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--lo-border-soft); }
+.sy-rule:last-child { border-bottom: 0; }
+.sy-rule-time { font-size: 13px; font-weight: 800; }
+.sy-rule-name { display: block; min-width: 0; min-height: 44px; padding: 2px 0; background: none; border: 0; color: var(--lo-text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.sy-rule-name:hover strong { color: var(--lo-primary); }
+.sy-rule-name strong { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.sy-rule-name strong i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.sy-rule-name span { display: block; font-size: 12.5px; color: var(--lo-text-2); }
+.sy-level { min-width: 80px; min-height: 44px; padding: 6px 12px; border-radius: 12px; border: 1px solid var(--lo-border); background: var(--lo-surface-2); color: var(--lo-text); font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+.sy-level.is-strict { color: var(--sy-alarm); border-color: var(--sy-alarm); }
+.sy-level.is-off { color: var(--lo-text-2); }
+@media (max-width: 640px) { .sy-rule { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 8px; } }
+
+/* ── the older pages, with the same shapes and headings ── */
+:root { --lo-radius-sm: 12px; }
+.db-card, .db-level, .db-tile, .lo-kanban-col, .glass-surface { border-radius: 20px !important; }
+.db-date { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--lo-text-2); }
+.db-title { font-size: 24px !important; }
+.dx-stat { border-radius: 14px; }
+@media (max-width: 640px) { .db-title { font-size: 21px !important; } }
+

@@ -1,0 +1,96 @@
+@* Opens the morning start, the check-in and the night shutdown, on any page. *@
+@implements IDisposable
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@inject IServiceScopeFactory Scopes
+@inject AppUi Ui
+
+<MorningDialog Open="@(open == "morning")" OnClose="Close" />
+<NightDialog Open="@(open == "night")" OnClose="Close" />
+<CheckInDialog Block="checkIn" OnClose="Later" OnAnswered="() => checkIn = null" />
+
+@code {
+    /// <summary>The morning start opens by itself between these hours.</summary>
+    private const int MorningFrom = 4, MorningTo = 12;
+    /// <summary>A check-in closed without an answer is asked again after this.</summary>
+    private static readonly TimeSpan AskAgain = TimeSpan.FromMinutes(10);
+
+    private string? open;
+    private SystemBlock? checkIn;
+    private DateTime morningAskedOn;
+    private string laterKey = "";
+    private DateTime laterUntil;
+    private System.Threading.Timer? timer;
+
+    protected override void OnInitialized()
+    {
+        Ui.FormRequested += OnRequested;
+        Ui.DataChanged += OnDataChanged;
+        timer = new System.Threading.Timer(_ => InvokeAsync(LookAsync), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(15));
+    }
+
+    private void OnRequested(string kind, int id, int? context)
+    {
+        if (kind is not ("morning" or "night")) return;
+        InvokeAsync(() =>
+        {
+            checkIn = null;
+            open = kind;
+            StateHasChanged();
+        });
+    }
+
+    // Answered somewhere else (a button on the page, the alarm, the other device): the question goes away.
+    private void OnDataChanged() => InvokeAsync(LookAsync);
+
+    private async Task LookAsync()
+    {
+        try
+        {
+            using var scope = Scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var now = DateTime.Now;
+
+            if (open == null && checkIn == null && morningAskedOn != now.Date && now.Hour >= MorningFrom && now.Hour < MorningTo)
+            {
+                morningAskedOn = now.Date; // once a day; "Not now" is respected
+                if (!await DayFlow.MorningDoneAsync(db, now.Date))
+                {
+                    open = "morning";
+                    StateHasChanged();
+                    return;
+                }
+            }
+            if (open != null) return;
+
+            var due = DayFlow.CheckInDue(await DaySystem.BuildAsync(db, now.Date, now), now);
+            if (due != null && Id(due) == laterKey && now < laterUntil) due = null;
+            if (due?.Key == checkIn?.Key && due?.End == checkIn?.End) return;
+            checkIn = due;
+            StateHasChanged();
+        }
+        catch (ObjectDisposedException) { }
+    }
+
+    private static string Id(SystemBlock b) => b.Key + "|" + b.End;
+
+    private void Later()
+    {
+        if (checkIn != null)
+        {
+            laterKey = Id(checkIn);
+            laterUntil = DateTime.Now + AskAgain;
+        }
+        checkIn = null;
+    }
+
+    private void Close() => open = null;
+
+    public void Dispose()
+    {
+        Ui.FormRequested -= OnRequested;
+        Ui.DataChanged -= OnDataChanged;
+        timer?.Dispose();
+    }
+}

@@ -32,6 +32,21 @@ else
             <div class="sy-stat"><strong class="lo-num">@streak @(streak == 1 ? "day" : "days")</strong><span>Streak</span></div>
         </header>
 
+        @if (!closed && clock.TimeOfDay >= shutdownAt)
+        {
+            <section class="sy-panel sy-prompt">
+                <div><strong>Time to close your day</strong><span class="sy-muted">Move what is left to tomorrow, then sleep.</span></div>
+                <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("night")'>Close the day</button>
+            </section>
+        }
+        else if (!morningDone && clock.Hour < 14)
+        {
+            <section class="sy-panel sy-prompt">
+                <div><strong>Start your day</strong><span class="sy-muted">Choose your 3 must-do things. It takes one minute.</span></div>
+                <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("morning")'>Start</button>
+            </section>
+        }
+
         <div class="sy-cols">
             <div class="sy-col">
                 @if (current == null)
@@ -39,9 +54,13 @@ else
                     <section class="sy-panel sy-mission" style="--c:var(--lo-primary)">
                         <span class="sy-label">Day complete</span>
                         <h2>Nothing left for today</h2>
-                        <p class="sy-muted">Add a task with a time, or look at what happened today.</p>
+                        <p class="sy-muted">@(closed ? "You closed this day. See you tomorrow." : "Add a task with a time, or close your day.")</p>
                         <div class="sy-btns">
                             <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("task")'><Icon Name="plus" /> New task</button>
+                            @if (!closed)
+                            {
+                                <button type="button" class="lo-btn" @onclick='() => Ui.Open("night")'>Close the day</button>
+                            }
                             <a class="lo-btn" href="day">Open my day</a>
                         </div>
                     </section>
@@ -126,7 +145,7 @@ else
                     }
                     @if (mustDo.Count < 3)
                     {
-                        <a class="sy-link" href="plan">@(mustDo.Count == 0 ? "Choose your 3 most important things" : "Add another")</a>
+                        <button type="button" class="sy-link sy-link-btn" @onclick='() => Ui.Open("morning")'>@(mustDo.Count == 0 ? "Choose your 3 most important things" : "Add another")</button>
                     }
                 </section>
 
@@ -163,6 +182,8 @@ else
     private int streak;
     private string userName = "";
     private bool busy;
+    private bool morningDone = true, closed = true;
+    private TimeSpan shutdownAt = new(21, 30, 0);
     private SystemBlock? skipping;
     private System.Threading.Timer? ticker;
     private DateTime loadedAt;
@@ -192,6 +213,9 @@ else
             && ((b.Kind == "Plan" && b.Id == m.Id) || (b.Kind == m.SourceKind && b.Id == m.SourceId))))).ToList();
         streak = await DaySystem.StreakAsync(db, today);
         userName = await UserProfile.GetNameAsync(db);
+        morningDone = await DayFlow.MorningDoneAsync(db, today);
+        closed = await DayFlow.IsClosedAsync(db, today);
+        if (TimeSpan.TryParse(await SettingsStore.GetAsync(db, ReminderKeys.TimeKey("shutdown"), "21:30"), out var at)) shutdownAt = at;
         day = built;
     }
 

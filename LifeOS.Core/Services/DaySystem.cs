@@ -64,6 +64,9 @@ namespace LifeOS.MVC.Services
         public const int SnoozeMinutes = 10;
         public const int MinReasonLength = 10;
         private const int LastMinute = 24 * 60 - 1;
+        /// <summary>Record status of a task that was moved to the next day at night shutdown.</summary>
+        public const string MovedStatus = "Moved";
+        public const string MovedDetail = "Moved to tomorrow";
 
         /// <summary>Setting that holds the level of one group: Class, Travel, Prayer or Task.</summary>
         public static string LevelKey(string group) => "sys.level." + group;
@@ -136,6 +139,16 @@ namespace LifeOS.MVC.Services
                 // A task or prayer that was unticked again is open, even if the record says done.
                 else if (record.Status == "Done" && !b.HasOwnTick) b.State = BlockState.Done;
             }
+
+            // Things moved away at night shutdown still count as not finished on this day.
+            var moved = records.Where(r => r.Status == MovedStatus
+                && !result.Blocks.Any(b => b.Kind == r.SourceKind && b.Id == r.SourceId && b.Slot == r.Slot)).ToList();
+            foreach (var r in moved)
+                result.Blocks.Add(new SystemBlock
+                {
+                    Kind = r.SourceKind, Id = r.SourceId, Slot = r.Slot, Title = r.Title, Detail = MovedDetail, IsMustDo = r.IsMustDo,
+                    Start = r.StartMinutes ?? 0, End = (r.StartMinutes ?? 0) + 30, State = BlockState.Missed,
+                });
 
             // 6) missed, and when the alarms should ring
             int minuteNow = day < now.Date ? int.MaxValue : day > now.Date ? -1 : (int)now.TimeOfDay.TotalMinutes;

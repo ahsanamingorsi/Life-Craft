@@ -40,7 +40,7 @@
                         }
                         else if (b.State == BlockState.Missed)
                         {
-                            <small class="why">Missed · did you do it?</small>
+                            <small class="why">@(b.Detail == DaySystem.MovedDetail ? "Not finished · moved to tomorrow" : "Missed · did you do it?")</small>
                         }
                         else
                         {
@@ -50,6 +50,8 @@
                     <div class="sy-acts">
                         @switch (b.State)
                         {
+                            case BlockState.Missed when b.Detail == DaySystem.MovedDetail:
+                                break;
                             case BlockState.Done:
                                 <span class="sy-tag" style="--c:@color">Done</span>
                                 break;

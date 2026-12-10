@@ -1,0 +1,57 @@
+@* Check-in: the time of the block you started is over. Did you finish? *@
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@inject IServiceScopeFactory Scopes
+@inject AppUi Ui
+
+<GlassModal Open="@(Block != null)" Title="@($"Did you finish “{Block?.Title}”?")" Subtitle="Time is up. Be honest, the day adjusts." Size="sm" OnClose="OnClose">
+    <ChildContent>
+        <div class="sy-answers">
+            <button type="button" class="lo-btn lo-btn-primary" disabled="@busy" @onclick="Yes"><Icon Name="tick" /> Yes, done</button>
+            <button type="button" class="lo-btn" disabled="@busy" @onclick="More">I need 15 more minutes</button>
+            <button type="button" class="lo-btn" disabled="@busy" @onclick="Tonight">Not done, move it to @TimeText.Of(DayFlow.Tonight(DateTime.Now))</button>
+        </div>
+    </ChildContent>
+</GlassModal>
+
+@code {
+    /// <summary>The block asked about; null = closed.</summary>
+    [Parameter] public SystemBlock? Block { get; set; }
+    /// <summary>Closed without an answer: it is asked again a little later.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnAnswered { get; set; }
+
+    private bool busy;
+
+    private Task Yes() => Answer((sp, b) => SystemActions.DoneAsync(sp, DateTime.Today, b), "Done. Well done.");
+
+    private Task More() => Answer((sp, b) =>
+    {
+        // The 15 minutes count from now.
+        int late = Math.Max(0, (int)DateTime.Now.TimeOfDay.TotalMinutes - b.End);
+        return DaySystem.ExtendAsync(sp.GetRequiredService<AppDbContext>(), DateTime.Today, b, late + 15);
+    }, "15 minutes added");
+
+    private Task Tonight()
+    {
+        int at = DayFlow.Tonight(DateTime.Now);
+        return Answer((sp, b) => DaySystem.MoveAsync(sp.GetRequiredService<AppDbContext>(), DateTime.Today, b, at), "Moved to " + TimeText.Of(at));
+    }
+
+    private async Task Answer(Func<IServiceProvider, SystemBlock, Task> action, string message)
+    {
+        var block = Block;
+        if (block == null || busy) return;
+        busy = true;
+        try
+        {
+            using var scope = Scopes.CreateScope();
+            await action(scope.ServiceProvider, block);
+            await OnAnswered.InvokeAsync();
+            Ui.Toast(message);
+            Ui.NotifyDataChanged();
+        }
+        finally { busy = false; }
+    }
+}

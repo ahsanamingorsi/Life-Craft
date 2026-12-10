@@ -4,17 +4,17 @@ namespace LifeOS.App.Services
 {
     /// <summary>
     /// The app's colours for places that cannot use the app's style sheets (phone widgets).
-    /// The numbers are the ones in css/native.css, and a chosen app colour is applied as in js/app-color.js.
+    /// The numbers are the ones in css/system.css (dark) and css/native.css (light), and a chosen app colour is applied as in js/app-color.js.
     /// Colours are 0xAARRGGBB.
     /// </summary>
     public record WidgetPalette(int Surface, int Surface2, int Border, int Text, int Text2, int Primary, int OnPrimary, int Warn)
     {
-        /// <param name="hex">"#rrggbb", or "" for the default green.</param>
+        /// <param name="hex">"#rrggbb", or "" for the default green (a bright lime in the dark theme).</param>
         public static WidgetPalette For(bool dark, string? hex)
         {
-            double h = 145, k = 1;
-            int primary = dark ? Argb(0x3F, 0xD8, 0x84) : Argb(0x0E, 0x7A, 0x43);
-            int onPrimary = dark ? Argb(0x04, 0x20, 0x0F) : Argb(0xFF, 0xFF, 0xFF);
+            double h = dark ? 206 : 145, k = 1;
+            int primary = dark ? Argb(0x9D, 0xEE, 0x4F) : Argb(0x0E, 0x7A, 0x43);
+            int onPrimary = dark ? Argb(0x0B, 0x16, 0x02) : Argb(0xFF, 0xFF, 0xFF);
 
             if (TryParse(hex, out var r, out var g, out var b))
             {
@@ -42,8 +42,8 @@ namespace LifeOS.App.Services
             }
 
             return dark
-                ? new WidgetPalette(Hsl(h, 18.2 * k, 8.6), Hsl(h, 16.7 * k, 13.5), Hsl(h, 14.3 * k, 19.2),
-                    Hsl(h, 28.6 * k, 94.5), Hsl(h, 11.0 * k, 66.1), primary, onPrimary, Argb(0xFC, 0xD3, 0x4D))
+                ? new WidgetPalette(Hsl(h, 24 * k, 8.2), Hsl(h, 23 * k, 11.8), Hsl(h, 21 * k, 20),
+                    Hsl(h, 20 * k, 95), Hsl(h, 13 * k, 63), primary, onPrimary, Argb(0xFF, 0xC2, 0x47))
                 : new WidgetPalette(Hsl(h, 0, 100), Hsl(h, 15.4 * k, 94.9), Hsl(h, 10.8 * k, 61.8),
                     Hsl(h, 27.3 * k, 8.6), Hsl(h, 10.3 * k, 36.3), primary, onPrimary, Argb(0x8A, 0x3B, 0x0A));
         }

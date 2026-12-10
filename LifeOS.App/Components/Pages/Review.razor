@@ -14,14 +14,18 @@ else
     <div class="db">
         <div class="db-head">
             <div>
-                <div class="db-date">Review</div>
-                <h1 class="db-title">Look back, then plan ahead.</h1>
+                <div class="db-date">Every week</div>
+                <h1 class="db-title">The honest report</h1>
             </div>
             <div class="db-actions">
                 <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("weekly-review")'><Icon Name="sparkle" /> Guided weekly review</button>
                 <button type="button" class="lo-btn" @onclick='() => Ui.Open("review")'><Icon Name="plus" /> New review</button>
             </div>
         </div>
+
+        <WeekReportPanel />
+
+        <h2 class="sy-label">Your written reviews</h2>
 
         @if (!reviews.Any())
         {

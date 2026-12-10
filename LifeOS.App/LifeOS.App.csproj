@@ -43,10 +43,10 @@
         <ApplicationId>com.lifecraft.app</ApplicationId>
 
         <!-- Versions -->
-        <ApplicationDisplayVersion>2.1.0</ApplicationDisplayVersion>
+        <ApplicationDisplayVersion>3.0.0</ApplicationDisplayVersion>
         <!-- The same number inside the program (About page, update check, install count). -->
         <Version>$(ApplicationDisplayVersion)</Version>
-        <ApplicationVersion>20100</ApplicationVersion>
+        <ApplicationVersion>30000</ApplicationVersion>
         <!-- The Microsoft Store wants the last part of a Windows version to be 0. -->
         <ApplicationVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">0</ApplicationVersion>
 

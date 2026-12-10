@@ -1,0 +1,122 @@
+@* The honest report of this week, on the Review page. *@
+@inherits OwningComponentBase
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@inject AppUi Ui
+
+@if (report != null)
+{
+    <div class="sy">
+        <section class="sy-panel" aria-labelledby="weekTitle">
+            <div class="sy-head">
+                <h2 id="weekTitle" class="sy-label">Day score, this week</h2>
+                @if (report.Average != null)
+                {
+                    <span class="sy-muted lo-num">Average @report.Average% · @report.Done done · @report.Skipped skipped</span>
+                }
+            </div>
+            <ul class="sy-bars">
+                @foreach (var d in report.Days)
+                {
+                    <li class="@(d.Date == DateTime.Today ? "today" : "")" aria-label="@(d.Date.ToString("dddd") + ": " + (d.Score == null ? "no score" : d.Score + "%"))">
+                        <span class="lo-num" aria-hidden="true">@(d.Score == null ? "–" : d.Score + "%")</span>
+                        <div aria-hidden="true"><i style="height:@(Math.Max(d.Score ?? 0, 3))%"></i></div>
+                        <span aria-hidden="true">@d.Date.ToString("ddd")</span>
+                    </li>
+                }
+            </ul>
+            @if (report.Average == null)
+            {
+                <span class="sy-muted">Mark things done or skipped during the day, and your week shows up here.</span>
+            }
+        </section>
+
+        <div class="sy-grid">
+            <section class="sy-panel">
+                <h2 class="sy-label">Most skipped</h2>
+                @if (report.MostSkipped is { } s)
+                {
+                    <strong>@s.Title: @s.Count @(s.Count == 1 ? "time" : "times")</strong>
+                    @if (s.Reason.Length > 0)
+                    {
+                        <span class="sy-muted">Your reason: “@s.Reason”</span>
+                    }
+                }
+                else
+                {
+                    <strong>Nothing skipped</strong>
+                    <span class="sy-muted">Keep it that way.</span>
+                }
+            </section>
+
+            <section class="sy-panel">
+                <h2 class="sy-label">Suggested fix</h2>
+                @if (report.Fix is { } fix)
+                {
+                    <strong>Move @fix.Title to @TimeText.Of(fix.To)</strong>
+                    <span class="sy-muted">It is at @TimeText.Of(fix.From) now. You finish more around @TimeText.Of(fix.To).</span>
+                    <button type="button" class="lo-btn lo-btn-primary" disabled="@busy" @onclick="() => Apply(fix)">Apply to my system</button>
+                }
+                else
+                {
+                    <strong>Nothing to change</strong>
+                    <span class="sy-muted">A fix shows up when you keep skipping the same routine.</span>
+                }
+            </section>
+
+            <section class="sy-panel">
+                <h2 class="sy-label">Best time</h2>
+                @if (report.BestTime is int best)
+                {
+                    <strong>@TimeText.Of(best) – @TimeText.Of(Math.Min(best + 120, 24 * 60 - 1))</strong>
+                    <span class="sy-muted">You finish the most then. Keep your hardest work here.</span>
+                }
+                else
+                {
+                    <strong>Not known yet</strong>
+                    <span class="sy-muted">Finish a few things and it shows up.</span>
+                }
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    private WeekReport? report;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Ui.DataChanged += OnDataChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        using var scope = ScopedServices.CreateScope();
+        report = await WeekReport.BuildAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), DateTime.Today, DateTime.Now);
+    }
+
+    private async Task Apply(TimeFix fix)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            using var scope = ScopedServices.CreateScope();
+            await WeekReport.ApplyAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), fix);
+            Ui.Toast($"{fix.Title} moved to {TimeText.Of(fix.To)}");
+            Ui.NotifyDataChanged();
+        }
+        finally { busy = false; }
+    }
+
+    private void OnDataChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) Ui.DataChanged -= OnDataChanged;
+        base.Dispose(disposing);
+    }
+}

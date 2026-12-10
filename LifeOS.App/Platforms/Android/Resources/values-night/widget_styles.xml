@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="LifeCraft.WidgetSettings" parent="@android:style/Theme.DeviceDefault">
-        <item name="android:colorAccent">#3FD884</item>
+        <item name="android:colorAccent">#9DEE4F</item>
     </style>
 </resources>

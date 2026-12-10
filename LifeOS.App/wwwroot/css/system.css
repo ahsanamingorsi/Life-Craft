@@ -164,3 +164,13 @@
 .dx-stat { border-radius: 14px; }
 @media (max-width: 640px) { .db-title { font-size: 21px !important; } }
 
+
+/* ── the weekly report ── */
+.sy-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sy-bars li { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 800; color: var(--lo-text-2); }
+.sy-bars li > div { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 120px; }
+.sy-bars li i { width: 100%; max-width: 44px; border-radius: 8px 8px 3px 3px; background: var(--lo-border); }
+.sy-bars li.today { color: var(--lo-text); }
+.sy-bars li.today i { background: var(--lo-primary); }
+.sy-grid .sy-panel .lo-btn { min-height: 44px; justify-content: center; }
+@media (max-width: 640px) { .sy-bars { gap: 4px; } .sy-bars li { font-size: 10.5px; } .sy-grid > section.sy-panel { grid-column: 1 / -1; } }

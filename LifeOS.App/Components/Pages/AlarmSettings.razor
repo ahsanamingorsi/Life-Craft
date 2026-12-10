@@ -1,0 +1,95 @@
+@* The full-screen alarms of the daily system: on/off, a test, and on the phone the permissions they need. *@
+@inherits OwningComponentBase
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@inject IStrictAlarms Alarms
+@inject AppUi Ui
+
+<section class="db-card" aria-labelledby="alarmTitle">
+    <div class="db-card-head">
+        <h2 id="alarmTitle" class="db-h2">Strict alarms</h2>
+        <button type="button" class="lo-btn lo-btn-sm" @onclick="Test">Test in 10 seconds</button>
+    </div>
+    <p class="db-muted db-small" style="margin:0;">A full-screen alarm with sound for your classes, trips, timed tasks, routines and prayers. You answer it with Start, Snooze (@DaySystem.MaxSnoozes times at most) or Skip with a reason. It works @(Alarms.HasPermissions ? "when the app is closed" : "while Life Craft runs near the clock") and without internet.</p>
+
+    <label class="lo-check-label"><input type="checkbox" checked="@on" @onchange="e => Set(e.Value is true)" /> <strong>Turn on strict alarms on this @(Alarms.HasPermissions ? "phone" : "PC")</strong></label>
+
+    @if (Alarms.HasPermissions)
+    {
+        <p class="db-muted db-small" style="margin:0;">Allow these, so the phone cannot hide an alarm:</p>
+        @foreach (var row in Rows)
+        {
+            var item = row;
+            <div class="ph-widget">
+                <div><strong>@item.Name</strong><span class="db-muted db-small">@item.Hint</span></div>
+                @if (item.Allowed)
+                {
+                    <span class="db-small" style="flex:none;font-weight:700;">Allowed</span>
+                }
+                else
+                {
+                    <button type="button" class="lo-btn lo-btn-sm" aria-label="Allow: @item.Name" @onclick="() => Alarms.Open(item.Permission)">Allow</button>
+                }
+            </div>
+        }
+        <p class="db-muted db-tiny" style="margin:0;">Samsung phones: also open Settings → Battery → Background usage limits and keep Life Craft out of "Sleeping apps". Opening the app now and then keeps the alarms of the next 7 days set.</p>
+    }
+    else
+    {
+        <p class="db-muted db-small" style="margin:0;">While alarms are on, closing the window keeps Life Craft running near the clock. To quit, right-click its icon there. While you work in another program, a small bar shows the time left for what you started.</p>
+        <p class="db-muted db-tiny" style="margin:0;">Alarms cannot ring while the PC is off or asleep. Switch on "Start Life Craft with Windows" under Reminders below, so you never forget to open it.</p>
+    }
+</section>
+
+@code {
+    private record Row(AlarmPermission Permission, string Name, string Hint, bool Allowed);
+
+    private bool on;
+    private System.Threading.Timer? refresh;
+
+    private AppDbContext Db => ScopedServices.GetRequiredService<AppDbContext>();
+
+    private IEnumerable<Row> Rows
+    {
+        get
+        {
+            var a = Alarms.Access;
+            return new Row[]
+            {
+                new(AlarmPermission.Notifications, "Notifications", "Without this there is no alarm at all", a.Notifications),
+                new(AlarmPermission.FullScreen, "Full screen alarm", "Shows the alarm on the lock screen", a.FullScreen),
+                new(AlarmPermission.OnTop, "Appear on top", "Shows it while you use another app", a.OnTop),
+                new(AlarmPermission.Battery, "No battery limit", "Stops the phone from putting the app to sleep", a.Battery),
+            };
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        on = await StrictAlarmPlan.IsOnAsync(Db);
+        // The user allows things on the phone's own pages and comes back.
+        refresh = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+    }
+
+    private async Task Set(bool value)
+    {
+        on = value;
+        await SettingsStore.SetAsync(Db, StrictAlarmPlan.EnabledKey, value ? "1" : "0");
+        // Sets or removes the alarms right away.
+        Ui.NotifyDataChanged();
+        Ui.Toast(value ? "Strict alarms are on." : "Strict alarms are off.");
+    }
+
+    private void Test()
+    {
+        Alarms.Test(10);
+        Ui.Toast(Alarms.HasPermissions ? "The alarm rings in 10 seconds. You can lock the phone." : "The alarm rings in 10 seconds.");
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) refresh?.Dispose();
+        base.Dispose(disposing);
+    }
+}

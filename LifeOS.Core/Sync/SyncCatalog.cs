@@ -26,6 +26,8 @@ namespace LifeOS.MVC.Sync
             typeof(StudyNote), typeof(TechSkillLog), typeof(HabitLog), typeof(SpiritualEntry), typeof(ReviewEntry),
             typeof(WebLink), typeof(DayReflection), typeof(PlanItem), typeof(FocusSession),
             typeof(Semester), typeof(ClassSlot), typeof(ClassOff), typeof(TravelBlock),
+            // BlockRecord points at the tables above, so it stays last.
+            typeof(Routine), typeof(BlockRecord),
         };
 
         private static readonly HashSet<Type> Set = new(Ordered);
@@ -38,6 +40,7 @@ namespace LifeOS.MVC.Sync
             [typeof(DayReflection)] = new[] { "Date" },
             [typeof(TaskCompletion)] = new[] { "PersonalTaskId", "Date" },
             [typeof(HabitLog)] = new[] { "HabitId", "Date" },
+            [typeof(BlockRecord)] = new[] { "Date", "SourceKind", "SourceId", "Slot" },
         };
 
         /// <summary>Rows that point at another table by (kind, id): (kind property, id property, kind to table).</summary>
@@ -45,7 +48,11 @@ namespace LifeOS.MVC.Sync
         {
             [typeof(PlanItem)] = ("SourceKind", "SourceId"),
             [typeof(FocusSession)] = ("Kind", "RefId"),
+            [typeof(BlockRecord)] = ("SourceKind", "SourceId"),
         };
+
+        /// <summary>Kinds that point at no row (a prayer), so they keep their name when merged.</summary>
+        public static bool IsRowless(string? kind) => kind == "Prayer";
 
         public static Type? TypeForKind(string? kind) => kind switch
         {
@@ -56,6 +63,10 @@ namespace LifeOS.MVC.Sync
             "Skill" => typeof(TechSkill),
             "Job" => typeof(Job),
             "JobTask" => typeof(JobTask),
+            "Class" => typeof(ClassSlot),
+            "Travel" => typeof(TravelBlock),
+            "Plan" => typeof(PlanItem),
+            "Routine" => typeof(Routine),
             _ => null,
         };
     }

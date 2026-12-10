@@ -6,6 +6,7 @@
 @inject IJSRuntime JS
 @inject LifeOS.App.Services.AppUi Ui
 @inject LifeOS.App.Services.IPhoneFeatures Phone
+@inject LifeOS.App.Services.IStrictAlarms Alarms
 
 <div class="db">
     <div class="db-head">
@@ -76,6 +77,11 @@
     </div>
 
     <SyncSettings />
+
+    @if (Alarms.Supported)
+    {
+        <AlarmSettings />
+    }
 
     <ReminderSettings />
 

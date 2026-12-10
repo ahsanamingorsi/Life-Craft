@@ -88,6 +88,7 @@ public class BootReceiver : BroadcastReceiver
     {
         if (context == null) return;
         ReminderAlarms.Restore(context);
+        StrictAlarmClock.Restore(context);
         // The widgets' next-change alarm was lost too.
         Widgets.WidgetUpdater.Request();
     }

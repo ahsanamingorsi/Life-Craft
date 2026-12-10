@@ -1,0 +1,122 @@
+@page "/day"
+@inherits OwningComponentBase
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@inject AppUi Ui
+
+<div class="sy">
+    <header>
+        <span class="sy-label">@DateTime.Today.ToString("dddd, d MMMM")</span>
+        <h1 class="sy-h1">Your whole day, in order</h1>
+    </header>
+
+    @if (day == null)
+    {
+        <p class="db-empty">Loading…</p>
+    }
+    else if (day.Blocks.Count == 0)
+    {
+        <section class="sy-panel">
+            <strong>Nothing planned today</strong>
+            <span class="sy-muted">Classes, travel, tasks with a time and prayers show up here by themselves.</span>
+            <div class="sy-btns"><button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("task")'><Icon Name="plus" /> New task</button></div>
+        </section>
+    }
+    else
+    {
+        <section class="sy-panel" style="gap:2px">
+            @foreach (var b in day.Blocks)
+            {
+                var color = SystemColors.Of(b.Area);
+                <div class="sy-line is-@(b.State.ToString().ToLowerInvariant())" style="--c:@color">
+                    <time class="lo-num">@TimeText.Of(b.Start)</time>
+                    <span class="sy-node" aria-hidden="true"></span>
+                    <div>
+                        <strong>@b.Title</strong>
+                        @if (b.State == BlockState.Skipped)
+                        {
+                            <small class="why">Skipped: @b.Reason</small>
+                        }
+                        else if (b.State == BlockState.Missed)
+                        {
+                            <small class="why">Missed · did you do it?</small>
+                        }
+                        else
+                        {
+                            <small>@TimeText.Duration(b.End - b.Start)@(b.Detail.Length > 0 ? " · " + b.Detail : "")@(b.IsMustDo ? " · must-do" : "")@(b.Snoozes > 0 ? $" · snoozed {b.Snoozes}×" : "")</small>
+                        }
+                    </div>
+                    <div class="sy-acts">
+                        @switch (b.State)
+                        {
+                            case BlockState.Done:
+                                <span class="sy-tag" style="--c:@color">Done</span>
+                                break;
+                            case BlockState.Skipped:
+                                <button type="button" class="lo-btn lo-btn-sm" disabled="@busy" @onclick="() => Start(b)">Do it now</button>
+                                break;
+                            case BlockState.Active:
+                                <span class="sy-tag" style="--c:@color">Now</span>
+                                <button type="button" class="lo-btn lo-btn-sm lo-btn-primary" disabled="@busy" @onclick="() => Done(b)">Done</button>
+                                <button type="button" class="lo-btn lo-btn-sm" disabled="@busy" @onclick="() => skipping = b">Skip…</button>
+                                break;
+                            default:
+                                <button type="button" class="lo-btn lo-btn-sm" disabled="@busy" @onclick="() => Done(b)">Done</button>
+                                <button type="button" class="lo-btn lo-btn-sm" disabled="@busy" @onclick="() => Start(b)">Start</button>
+                                <button type="button" class="lo-btn lo-btn-sm" disabled="@busy" @onclick="() => skipping = b">Skip…</button>
+                                break;
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+<SkipDialog Block="skipping" OnClose="() => skipping = null" />
+
+@code {
+    private SystemDay? day;
+    private bool busy;
+    private SystemBlock? skipping;
+    private System.Threading.Timer? ticker;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Ui.DataChanged += OnDataChanged;
+        await LoadAsync();
+        ticker = new System.Threading.Timer(_ => OnDataChanged(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+
+    private async Task LoadAsync()
+    {
+        using var scope = ScopedServices.CreateScope();
+        day = await DaySystem.BuildAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), DateTime.Today, DateTime.Now);
+    }
+
+    private Task Done(SystemBlock block) => Act(sp => SystemActions.DoneAsync(sp, DateTime.Today, block), "Done: " + block.Title);
+    private Task Start(SystemBlock block) => Act(sp => SystemActions.StartNowAsync(sp, DateTime.Today, block), "Started: " + block.Title);
+
+    private async Task Act(Func<IServiceProvider, Task> action, string message)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            using var scope = ScopedServices.CreateScope();
+            await action(scope.ServiceProvider);
+            Ui.Toast(message);
+            Ui.NotifyDataChanged();
+        }
+        finally { busy = false; }
+    }
+
+    private void OnDataChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { Ui.DataChanged -= OnDataChanged; ticker?.Dispose(); }
+        base.Dispose(disposing);
+    }
+}

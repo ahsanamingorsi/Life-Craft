@@ -170,8 +170,8 @@ namespace LifeOS.App.Services
     {
         public const string Master = "rem.enabled";
         public static readonly string[] Prayers = { "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha" };
-        public static readonly string[] PrayerDefaults = { "05:00", "12:30", "15:45", "18:00", "19:45" };
-        public static string PrayerKey(string name) => "time.prayer." + name;
+        public static readonly string[] PrayerDefaults = PrayerSchedule.Defaults;
+        public static string PrayerKey(string name) => PrayerSchedule.SettingKey(name);
 
         public record Item(string Key, string Title, string DefaultTime, string Hint);
         public static readonly Item[] Items =

@@ -11,6 +11,11 @@ public partial class App : Application
 	{
 		var window = new Window(new MainPage()) { Title = "Life Craft", MinimumWidth = 360, MinimumHeight = 480 };
 #if WINDOWS
+		// The icon near the clock, and "close" keeping the app running for its alarms.
+		window.Created += (_, _) =>
+		{
+			if (window.Handler?.PlatformView is Microsoft.UI.Xaml.Window native) LifeOS.App.WinUI.DesktopShell.Attach(native);
+		};
 		// Started by "Start with Windows": open minimized so only reminders are active.
 		if (LifeOS.App.Services.AutoStart.StartedAtSignIn())
 		{

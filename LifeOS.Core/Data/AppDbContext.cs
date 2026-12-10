@@ -52,6 +52,10 @@ namespace LifeOS.MVC.Data
         public DbSet<ClassOff> ClassOffs { get; set; }
         public DbSet<TravelBlock> TravelBlocks { get; set; }
 
+        // ── DAILY SYSTEM ─────────────────────────────────────────────────
+        public DbSet<Routine> Routines { get; set; }
+        public DbSet<BlockRecord> BlockRecords { get; set; }
+
         /// <summary>True while a sync is writing data from another device (keeps that device's timestamps).</summary>
         public bool SuppressSyncStamps { get; set; }
 
@@ -175,6 +179,9 @@ namespace LifeOS.MVC.Data
             modelBuilder.Entity<ClassSlot>().HasOne(c => c.StudySubject).WithMany().HasForeignKey(c => c.StudySubjectId).OnDelete(DeleteBehavior.SetNull);
             modelBuilder.Entity<ClassOff>().HasOne(o => o.ClassSlot).WithMany(c => c.Offs).HasForeignKey(o => o.ClassSlotId).OnDelete(DeleteBehavior.Cascade);
             modelBuilder.Entity<ClassOff>().HasIndex(o => o.Date);
+
+            // ── Daily system: records are read one day at a time ─────────
+            modelBuilder.Entity<BlockRecord>().HasIndex(r => r.Date);
 
             // ── Sync: every synced table gets a global id and a "last changed" time (hidden columns) ──
             foreach (var type in SyncCatalog.Ordered)

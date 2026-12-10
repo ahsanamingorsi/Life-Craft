@@ -30,13 +30,16 @@ namespace LifeOS.App.Services
 
         private readonly IServiceScopeFactory _scopes;
         private readonly IBackgroundReminders _system;
+        private readonly IStrictAlarms _alarms;
         private readonly SemaphoreSlim _one = new(1, 1);
         private string? _last;
+        private string? _lastAlarms;
 
-        public ReminderScheduler(IServiceScopeFactory scopes, IBackgroundReminders system, AppUi ui)
+        public ReminderScheduler(IServiceScopeFactory scopes, IBackgroundReminders system, IStrictAlarms alarms, AppUi ui)
         {
             _scopes = scopes;
             _system = system;
+            _alarms = alarms;
             ui.DataChanged += () => _ = RefreshAsync();
         }
 
@@ -46,8 +49,23 @@ namespace LifeOS.App.Services
             try
             {
                 List<ScheduledReminder> list;
+                List<StrictAlarm> alarms = new();
                 using (var scope = _scopes.CreateScope())
-                    list = await BuildAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), DateTime.Now);
+                {
+                    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                    list = await BuildAsync(db, DateTime.Now);
+                    if (_alarms.Supported) alarms = await StrictAlarmPlan.BuildAsync(db, DateTime.Now);
+                }
+
+                if (_alarms.Supported)
+                {
+                    var wanted = string.Join("\n", alarms.Select(a => $"{a.Key}|{a.At.Ticks}|{a.Title}|{a.Detail}"));
+                    if (wanted != _lastAlarms)
+                    {
+                        await Task.Run(() => _alarms.ReplaceAll(alarms));
+                        _lastAlarms = wanted;
+                    }
+                }
 
                 var signature = string.Join("\n", list.Select(r => $"{r.Id}|{r.At.Ticks}|{r.Title}|{r.Body}"));
                 if (signature == _last) return;

@@ -27,26 +27,16 @@ else if (userName != null)
 }
 
 <div class="los-shell @(collapsed ? "nav-collapsed" : "")">
-    @* Desktop: a sidebar with every page and its name. *@
+    @* Desktop: a narrow menu with the main places. Every other page is on "Areas". *@
     <nav class="side" aria-label="Main">
-        <a class="side-brand" href="" aria-label="Life Craft home"><img src="images/logo.png" alt="" /><span>Life Craft</span></a>
-        <div class="side-scroll">
-            @foreach (var group in Groups)
-            {
-                <div role="group" aria-label="@group.Label">
-                    <div class="side-label">@group.Label</div>
-                    @foreach (var item in group.Items.Where(i => i.Href is not ("settings" or "about")))
-                    {
-                        <NavLink class="side-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
-                            <Icon Name="@item.Icon" /><span>@item.Text</span>
-                        </NavLink>
-                    }
-                </div>
-            }
-        </div>
-        <div class="side-foot">
-            <NavLink class="side-link" href="settings" Match="NavLinkMatch.Prefix"><Icon Name="settings" /><span>Settings</span></NavLink>
-        </div>
+        <a class="side-brand" href="" aria-label="Life Craft home"><img src="images/logo.png" alt="" /></a>
+        @foreach (var item in MainItems)
+        {
+            <NavLink class="rail-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                <Icon Name="@item.Icon" /><span>@item.Text</span>
+            </NavLink>
+        }
+        <NavLink class="rail-link rail-foot" href="settings" Match="NavLinkMatch.Prefix"><Icon Name="settings" /><span>Settings</span></NavLink>
     </nav>
 
     <nav class="los-nav los-drawer @(navOpen ? "mobile-open" : "")" aria-label="Main">
@@ -138,20 +128,19 @@ else if (userName != null)
 </div>
 
 <nav class="los-tabbar" aria-label="Quick navigation">
-    @foreach (var t in TabItems.Take(2))
+    @foreach (var t in MainItems.Take(2))
     {
         <NavLink class="los-tab" href="@t.Href" Match="@(t.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
             <Icon Name="@t.Icon" /><span>@t.Text</span>
         </NavLink>
     }
     <button type="button" class="los-tab-fab" aria-label="Quick add" aria-haspopup="menu" @onclick="() => quickOpen = !quickOpen"><Icon Name="plus" /></button>
-    @foreach (var t in TabItems.Skip(2).Take(1))
+    @foreach (var t in MainItems.Skip(2))
     {
         <NavLink class="los-tab" href="@t.Href" Match="@(t.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
             <Icon Name="@t.Icon" /><span>@t.Text</span>
         </NavLink>
     }
-    <button type="button" class="los-tab" @onclick="() => navOpen = true"><Icon Name="menu" /><span>More</span></button>
 </nav>
 
 <FocusTimerPanel />
@@ -172,17 +161,17 @@ else if (userName != null)
 
     private static readonly NavGroup[] Groups =
     {
-        new("Today", new NavItem[] { new("", "Home", "dashboard"), new("plan", "Daily plan", "calendar"), new("planner", "My day", "clock"), new("tasks", "Tasks", "tasks") }),
+        new("Today", new NavItem[] { new("", "Now", "clock"), new("day", "My day", "calendar"), new("areas", "Areas", "dashboard"), new("plan", "Daily plan", "calendar"), new("planner", "Planner", "clock"), new("tasks", "Tasks", "tasks") }),
         new("University", new NavItem[] { new("university", "University", "university"), new("travel", "Travel", "travel"), new("studies", "Studies", "studies"), new("skills", "Skills", "skills") }),
         new("Work", new NavItem[] { new("projects", "Projects", "projects"), new("jobs", "Jobs", "jobs") }),
         new("Life", new NavItem[] { new("habits", "Habits", "flame"), new("spiritual", "Spiritual", "spiritual"), new("goals", "Goals", "goals"), new("review", "Review", "review") }),
-        new("More", new NavItem[] { new("links", "Links", "links"), new("insights", "Insights", "sparkle"), new("analytics", "Analytics", "analytics"), new("settings", "Settings", "settings"), new("about", "About", "note") }),
+        new("More", new NavItem[] { new("overview", "Overview", "dashboard"), new("links", "Links", "links"), new("insights", "Insights", "sparkle"), new("analytics", "Analytics", "analytics"), new("settings", "Settings", "settings"), new("about", "About", "note") }),
     };
 
-    // Phone bottom bar: Home, Today, [add], University, More.
-    private static readonly NavItem[] TabItems =
+    // The desktop menu and the phone's bottom bar: Now, My day, [add], Areas, Review.
+    private static readonly NavItem[] MainItems =
     {
-        new("", "Home", "dashboard"), new("plan", "Today", "calendar"), new("university", "Uni", "university"),
+        new("", "Now", "clock"), new("day", "My day", "calendar"), new("areas", "Areas", "dashboard"), new("review", "Review", "review"),
     };
 
     private static readonly QuickItem[] QuickItems =

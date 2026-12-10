@@ -50,6 +50,14 @@ public static class MauiProgram
 		builder.Services.AddSingleton<INotifier, NullNotifier>();
 		builder.Services.AddSingleton<IBackgroundReminders, NullBackgroundReminders>();
 #endif
+		// Full-screen alarms of the daily system.
+#if ANDROID
+		builder.Services.AddSingleton<IStrictAlarms, AndroidStrictAlarms>();
+#elif WINDOWS
+		builder.Services.AddSingleton<IStrictAlarms, LifeOS.App.WinUI.WindowsStrictAlarms>();
+#else
+		builder.Services.AddSingleton<IStrictAlarms, NoStrictAlarms>();
+#endif
 		builder.Services.AddSingleton<ReminderScheduler>();
 		builder.Services.AddSingleton<ReminderService>();
 
@@ -85,6 +93,8 @@ public static class MauiProgram
 		app.Services.GetRequiredService<IPhoneFeatures>();
 
 		app.Services.GetRequiredService<ReminderService>().Start();
+		// Creating it starts the watch for alarm times.
+		app.Services.GetRequiredService<IStrictAlarms>();
 		app.Services.GetRequiredService<InstallCounter>().Start();
 		app.Services.GetRequiredService<UpdateChecker>().Start();
 		_ = app.Services.GetRequiredService<LifeOS.App.Services.Sync.SyncServer>().StartIfEnabledAsync();

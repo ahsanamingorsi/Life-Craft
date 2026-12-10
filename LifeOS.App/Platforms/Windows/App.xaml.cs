@@ -16,6 +16,8 @@ public partial class App : MauiWinUIApplication
 	/// </summary>
 	public App()
 	{
+		// Life Craft already runs (maybe hidden near the clock): show that one instead.
+		if (!DesktopShell.ClaimSingleInstance()) Environment.Exit(0);
 		this.InitializeComponent();
 	}
 

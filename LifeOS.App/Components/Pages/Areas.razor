@@ -1,0 +1,46 @@
+@page "/areas"
+
+<div class="sy">
+    <header>
+        <span class="sy-label">Everything you have</span>
+        <h1 class="sy-h1">Areas feed your day</h1>
+        <p class="sy-muted">Add things here. What has a time shows up in your day by itself.</p>
+    </header>
+
+    <div class="sy-grid">
+        @foreach (var a in All)
+        {
+            <a class="sy-panel sy-area" href="@a.Href" style="--c:var(@a.Color)">
+                <i aria-hidden="true"></i>
+                <strong><Icon Name="@a.Icon" /> @a.Name</strong>
+                <span>@a.Hint</span>
+            </a>
+        }
+    </div>
+</div>
+
+@code {
+    private record Area(string Href, string Name, string Hint, string Icon, string Color);
+
+    private static readonly Area[] All =
+    {
+        new("university", "University", "Classes, timetable, holidays", "university", "--sy-uni"),
+        new("studies", "Studies", "Subjects, hours, notes", "studies", "--sy-uni"),
+        new("travel", "Travel", "Trips and on-the-way tasks", "travel", "--sy-travel"),
+        new("tasks", "Tasks", "Every task in one list", "tasks", "--lo-primary"),
+        new("projects", "Projects", "Bigger work and its tasks", "projects", "--sy-work"),
+        new("jobs", "Jobs", "Job tasks and hours", "jobs", "--sy-work"),
+        new("skills", "Skills", "Practice log", "skills", "--sy-work"),
+        new("spiritual", "Spiritual", "Prayers and notes", "spiritual", "--sy-soul"),
+        new("habits", "Habits", "Daily chains", "flame", "--sy-health"),
+        new("goals", "Goals", "What it is all for", "goals", "--sy-health"),
+        new("plan", "Daily plan", "Top 3 and time blocks", "calendar", "--lo-primary"),
+        new("planner", "Planner", "Tasks day by day", "clock", "--lo-primary"),
+        new("overview", "Overview", "Your old home page", "dashboard", "--lo-primary"),
+        new("insights", "Insights", "Points, best hours, mood", "sparkle", "--sy-warn"),
+        new("analytics", "Analytics", "Numbers and streaks", "analytics", "--sy-warn"),
+        new("links", "Links", "Saved pages", "links", "--lo-text-2"),
+        new("settings", "Settings", "Backup, sync, reminders", "settings", "--lo-text-2"),
+        new("about", "About", "Version and privacy", "note", "--lo-text-2"),
+    };
+}

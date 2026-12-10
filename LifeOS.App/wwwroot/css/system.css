@@ -1,0 +1,113 @@
+/* The daily system look ("command center"), loaded after native.css.
+   Dark is the default; the light theme and the app colour from Settings keep working. */
+
+:root[data-theme="dark"] {
+    --tint-h: 206;
+    --lo-primary: #9DEE4F; --lo-primary-hover: #B4F377; --lo-on-primary: #0B1602; --lo-accent: #9DEE4F;
+    --lo-bg: hsl(var(--tint-h) calc(24% * var(--tint-k)) 4.1%);
+    --lo-surface: hsl(var(--tint-h) calc(24% * var(--tint-k)) 8.2%);
+    --lo-surface-2: hsl(var(--tint-h) calc(23% * var(--tint-k)) 11.8%);
+    --lo-border: hsl(var(--tint-h) calc(21% * var(--tint-k)) 20%);
+    --lo-border-soft: hsl(var(--tint-h) calc(21% * var(--tint-k)) 17%);
+    --lo-text: hsl(var(--tint-h) calc(20% * var(--tint-k)) 95%);
+    --lo-text-2: hsl(var(--tint-h) calc(13% * var(--tint-k)) 63%);
+    --g-card-solid: var(--lo-surface); --card-v3: var(--lo-surface); --card-line: var(--lo-border-soft);
+    --g-nav: var(--lo-bg); --rail-bg: var(--lo-bg); --tp-bg: var(--lo-surface);
+    --sy-uni: #A99BFF; --sy-soul: #4FD8CD; --sy-work: #6CB2FF; --sy-health: #9DEE4F; --sy-travel: #FFA25C;
+    --sy-alarm: #FF6A45; --sy-warn: #FFC247;
+}
+:root[data-theme="light"] {
+    --sy-uni: #5B45B8; --sy-soul: #0B6B65; --sy-work: #1A56AD; --sy-health: #2F6B12; --sy-travel: #A8480A;
+    --sy-alarm: #B93815; --sy-warn: #8A5300;
+}
+
+/* ── Rail: the desktop menu ───────────────────────────────────────── */
+:root { --side-w: 94px; }
+.side { align-items: stretch; padding: 14px 8px; }
+.side-brand { justify-content: center; padding: 0 0 12px; }
+.side-brand img { width: 40px; height: 40px; }
+.rail-link { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 56px; padding: 6px 2px; border-radius: 14px; color: var(--lo-text-2); text-decoration: none; font-size: 11.5px; font-weight: 700; text-align: center; }
+.rail-link .app-icon { width: 21px; height: 21px; }
+.rail-link:hover { background: var(--lo-surface); color: var(--lo-text); }
+.rail-link.active { background: var(--lo-surface-2); color: var(--lo-primary); }
+.rail-foot { margin-top: auto; }
+
+/* ── Shared pieces ────────────────────────────────────────────────── */
+.sy { display: flex; flex-direction: column; gap: 16px; max-width: 1180px; width: 100%; }
+.sy-label { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--lo-text-2); }
+.sy-muted { color: var(--lo-text-2); }
+.sy-h1 { margin: 2px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; }
+.sy-panel { display: flex; flex-direction: column; gap: 12px; padding: 18px; min-width: 0; border-radius: 20px; background: var(--lo-surface); border: 1px solid var(--lo-border-soft); }
+.sy-tag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+.sy-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.sy-btns .lo-btn { min-height: 46px; padding-left: 18px; padding-right: 18px; font-weight: 800; border-radius: 14px; justify-content: center; }
+.sy-btns .lo-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ── Status line ──────────────────────────────────────────────────── */
+.sy-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; }
+.sy-clock { margin-right: auto; }
+.sy-clock strong { display: block; font-size: 28px; line-height: 1.15; }
+.sy-stat strong { display: block; font-size: 19px; line-height: 1.25; }
+.sy-stat span, .sy-clock span { font-size: 12.5px; color: var(--lo-text-2); }
+
+/* ── Now ──────────────────────────────────────────────────────────── */
+.sy-cols { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); gap: 16px; align-items: start; }
+.sy-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sy-mission { padding: 24px; gap: 14px; border-color: color-mix(in srgb, var(--c) 55%, var(--lo-border-soft)); background: radial-gradient(120% 100% at 0 0, color-mix(in srgb, var(--c) 15%, transparent), transparent 62%), var(--lo-surface); container-type: inline-size; }
+.sy-mission-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sy-mission h2 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.sy-count { font-size: clamp(52px, 17cqw, 108px); font-weight: 800; letter-spacing: -.045em; line-height: 1; }
+.sy-count.over { color: var(--sy-alarm); }
+.sy-track { height: 10px; border-radius: 999px; background: var(--lo-surface-2); overflow: hidden; }
+.sy-track > span { display: block; height: 100%; border-radius: 999px; background: var(--c); }
+.sy-next { display: flex; align-items: center; gap: 14px; }
+.sy-next time { flex: none; min-width: 84px; font-size: 18px; font-weight: 800; color: var(--sy-warn); }
+.sy-next div { flex: 1; min-width: 0; }
+.sy-next strong { display: block; overflow-wrap: anywhere; }
+.sy-must { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.sy-must i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; font-style: normal; font-size: 12px; background: var(--lo-surface-2); color: var(--lo-primary); }
+.sy-must.done span { text-decoration: line-through; color: var(--lo-text-2); }
+.sy-prayers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.sy-prayer { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; padding: 6px 2px; border-radius: 12px; border: 1px solid var(--lo-border-soft); background: transparent; color: var(--lo-text-2); font: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+.sy-prayer:hover:not(:disabled) { border-color: var(--sy-soul); }
+.sy-prayer:disabled { cursor: default; }
+.sy-prayer.done { background: var(--sy-soul); border-color: var(--sy-soul); color: var(--lo-bg); }
+.sy-link { font-size: 13px; font-weight: 700; color: var(--lo-primary); }
+
+/* ── My day ───────────────────────────────────────────────────────── */
+.sy-line { display: grid; grid-template-columns: 74px 18px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 8px; border-radius: 14px; }
+.sy-line time { font-size: 12.5px; font-weight: 800; color: var(--lo-text-2); }
+.sy-node { position: relative; justify-self: center; width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--c); }
+.sy-line:not(:last-child) .sy-node::after { content: ""; position: absolute; left: 50%; top: 15px; width: 2px; height: 34px; margin-left: -1px; background: var(--lo-border-soft); }
+.sy-line strong { display: block; overflow-wrap: anywhere; }
+.sy-line small { display: block; font-size: 12.5px; color: var(--lo-text-2); }
+.sy-line.is-done .sy-node { background: var(--c); }
+.sy-line.is-done strong { text-decoration: line-through; color: var(--lo-text-2); }
+.sy-line.is-skipped .sy-node { background: var(--sy-alarm); border-color: var(--sy-alarm); }
+.sy-line.is-skipped small.why, .sy-line.is-missed small.why { color: var(--sy-alarm); }
+.sy-line.is-missed .sy-node { border-color: var(--sy-alarm); border-style: dashed; }
+.sy-line.is-active { background: var(--lo-surface-2); }
+.sy-line.is-active .sy-node { background: var(--c); box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 25%, transparent); }
+.sy-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+
+/* ── Areas ────────────────────────────────────────────────────────── */
+.sy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.sy-area { gap: 6px; color: var(--lo-text); text-decoration: none; }
+.sy-area:hover { border-color: var(--c); color: var(--lo-text); }
+.sy-area i { width: 34px; height: 6px; border-radius: 9px; background: var(--c); }
+.sy-area strong { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.sy-area span { font-size: 13px; color: var(--lo-text-2); }
+
+.sy-reason { width: 100%; min-height: 96px; resize: vertical; }
+
+@media (max-width: 1100px) { .sy-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+    .sy-status { gap: 10px 18px; }
+    .sy-clock { width: 100%; }
+    .sy-mission { padding: 18px; }
+    .sy-mission h2 { font-size: 23px; }
+    .sy-mission .sy-btns .lo-btn { flex: 1 1 40%; }
+    .sy-line { grid-template-columns: 62px 16px minmax(0, 1fr); }
+    .sy-acts { grid-column: 3; justify-content: flex-start; }
+    .sy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

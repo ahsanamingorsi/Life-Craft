@@ -1,0 +1,243 @@
+@page "/"
+@inherits OwningComponentBase
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Models
+@using LifeOS.MVC.Services
+@using LifeOS.App.Services
+@using Microsoft.EntityFrameworkCore
+@inject AppUi Ui
+
+@if (day == null)
+{
+    <p class="db-empty">Loading…</p>
+}
+else
+{
+    var clock = DateTime.Now;
+    int nowMin = (int)clock.TimeOfDay.TotalMinutes;
+    var active = day.Active;
+    // Its time has come but it is not started yet.
+    var due = active == null ? day.Upcoming.FirstOrDefault(b => b.AlarmAt <= nowMin) : null;
+    var current = active ?? due ?? day.Upcoming.FirstOrDefault();
+    var coming = day.Upcoming.Where(b => b != current).Take(3).ToList();
+
+    <div class="sy">
+        <header class="sy-status">
+            <div class="sy-clock">
+                <strong class="lo-num">@clock.ToString("h:mm tt")</strong>
+                <span>@clock.ToString("dddd, d MMMM")@(userName.Length > 0 ? " · " + userName : "")</span>
+            </div>
+            <div class="sy-stat"><strong class="lo-num">@day.Score%</strong><span>Day score</span></div>
+            <div class="sy-stat"><strong class="lo-num">@day.Done/@day.Total</strong><span>Blocks done</span></div>
+            <div class="sy-stat"><strong class="lo-num">@streak @(streak == 1 ? "day" : "days")</strong><span>Streak</span></div>
+        </header>
+
+        <div class="sy-cols">
+            <div class="sy-col">
+                @if (current == null)
+                {
+                    <section class="sy-panel sy-mission" style="--c:var(--lo-primary)">
+                        <span class="sy-label">Day complete</span>
+                        <h2>Nothing left for today</h2>
+                        <p class="sy-muted">Add a task with a time, or look at what happened today.</p>
+                        <div class="sy-btns">
+                            <button type="button" class="lo-btn lo-btn-primary" @onclick='() => Ui.Open("task")'><Icon Name="plus" /> New task</button>
+                            <a class="lo-btn" href="day">Open my day</a>
+                        </div>
+                    </section>
+                }
+                else
+                {
+                    bool isActive = current == active;
+                    bool isDue = current == due;
+                    int secondsLeft = current.End * 60 - (int)clock.TimeOfDay.TotalSeconds;
+                    <section class="sy-panel sy-mission" style="--c:@Color(current.Area)" aria-live="polite">
+                        <div class="sy-mission-top">
+                            <span class="sy-label">@(isActive ? (secondsLeft > 0 ? "Do this now" : "Time is up") : isDue ? "It is time" : "Next")</span>
+                            <span class="sy-tag" style="--c:@Color(current.Area)">@current.Area@(current.IsMustDo ? " · must-do" : "")</span>
+                        </div>
+                        <h2>@current.Title</h2>
+                        @if (isActive)
+                        {
+                            int length = Math.Max(1, (current.End - current.Start) * 60);
+                            <div class="sy-count lo-num @(secondsLeft <= 0 ? "over" : "")">@Count(secondsLeft)</div>
+                            <div class="sy-track" aria-hidden="true"><span style="width:@(Math.Clamp(100 - secondsLeft * 100 / length, 0, 100))%"></span></div>
+                        }
+                        else
+                        {
+                            <div class="sy-count lo-num">@TimeText.Of(current.Start)</div>
+                        }
+                        <div class="sy-muted">@TimeText.Range(current.Start, current.End)@(current.Detail.Length > 0 ? " · " + current.Detail : "")@(!isActive && !isDue ? " · in " + TimeText.Duration(Math.Max(1, current.AlarmAt - nowMin)) : "")</div>
+                        <div class="sy-btns">
+                            @if (isActive)
+                            {
+                                <button type="button" class="lo-btn lo-btn-primary" disabled="@busy" @onclick="() => Done(current)"><Icon Name="tick" /> I finished it</button>
+                                <button type="button" class="lo-btn" disabled="@busy" @onclick="() => Extend(current)">15 more minutes</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="lo-btn lo-btn-primary" disabled="@busy" @onclick="() => Start(current)">Start now</button>
+                                <button type="button" class="lo-btn" disabled="@busy" @onclick="() => Done(current)">Already done</button>
+                                @if (isDue)
+                                {
+                                    int left = Math.Max(0, DaySystem.MaxSnoozes - current.Snoozes);
+                                    <button type="button" class="lo-btn" disabled="@(busy || (left == 0 && current.Level == SystemLevel.Strict))" @onclick="() => Snooze(current)">
+                                        @(current.Level != SystemLevel.Strict ? "Snooze 10 min" : left == 0 ? "No snoozes left" : $"Snooze 10 min ({left} left)")
+                                    </button>
+                                }
+                            }
+                            <button type="button" class="lo-btn" disabled="@busy" @onclick="() => skipping = current">Skip…</button>
+                        </div>
+                    </section>
+                }
+
+                <section class="sy-panel">
+                    <span class="sy-label">Coming next</span>
+                    @if (coming.Count == 0)
+                    {
+                        <span class="sy-muted">Nothing else today.</span>
+                    }
+                    @foreach (var b in coming)
+                    {
+                        <div class="sy-next">
+                            <time class="lo-num">@TimeText.Of(b.Start)</time>
+                            <div><strong>@b.Title</strong><span class="sy-muted">@(b.Detail.Length > 0 ? b.Detail : TimeText.Duration(b.End - b.Start))</span></div>
+                            <span class="sy-tag" style="--c:@Color(b.Area)">@b.Area</span>
+                        </div>
+                    }
+                </section>
+            </div>
+
+            <div class="sy-col">
+                @if (day.Missed > 0)
+                {
+                    <section class="sy-panel" style="border-color:var(--sy-alarm)">
+                        <span class="sy-label" style="color:var(--sy-alarm)">Missed today</span>
+                        <span>@day.Missed @(day.Missed == 1 ? "block passed" : "blocks passed") without an answer. Your score goes up when you mark what you really did.</span>
+                        <a class="sy-link" href="day">Open my day</a>
+                    </section>
+                }
+
+                <section class="sy-panel">
+                    <span class="sy-label">Today's 3 must-do</span>
+                    @for (int i = 0; i < mustDo.Count; i++)
+                    {
+                        <div class="sy-must @(mustDo[i].Done ? "done" : "")"><i>@(i + 1)</i><span>@mustDo[i].Title</span></div>
+                    }
+                    @if (mustDo.Count < 3)
+                    {
+                        <a class="sy-link" href="plan">@(mustDo.Count == 0 ? "Choose your 3 most important things" : "Add another")</a>
+                    }
+                </section>
+
+                @{ var prayers = day.Blocks.Where(b => b.Kind == "Prayer").ToList(); }
+                @if (prayers.Count > 0)
+                {
+                    <section class="sy-panel">
+                        <span class="sy-label">Prayers</span>
+                        <div class="sy-prayers">
+                            @foreach (var p in prayers)
+                            {
+                                bool done = p.State == BlockState.Done;
+                                <button type="button" class="sy-prayer @(done ? "done" : "")" disabled="@(busy || done || p.Start > nowMin)"
+                                        aria-label="@(done ? p.Slot + " done" : "Mark " + p.Slot + " done")" @onclick="() => Done(p)">
+                                    <span>@p.Slot</span>
+                                    <span class="lo-num">@(done ? "✓" : DateTime.Today.AddMinutes(p.Start).ToString("h:mm"))</span>
+                                </button>
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
+        </div>
+    </div>
+
+    <SkipDialog Block="skipping" OnClose="() => skipping = null" />
+}
+
+@code {
+    private record Must(string Title, bool Done);
+
+    private SystemDay? day;
+    private List<Must> mustDo = new();
+    private int streak;
+    private string userName = "";
+    private bool busy;
+    private SystemBlock? skipping;
+    private System.Threading.Timer? ticker;
+    private DateTime loadedAt;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Ui.DataChanged += OnDataChanged;
+        await LoadAsync();
+        // The countdown moves every second; the day is read again every 30 seconds.
+        ticker = new System.Threading.Timer(_ => InvokeAsync(async () =>
+        {
+            if (DateTime.Now - loadedAt > TimeSpan.FromSeconds(30)) await LoadAsync();
+            StateHasChanged();
+        }), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private async Task LoadAsync()
+    {
+        loadedAt = DateTime.Now;
+        // A fresh scope (and DbContext) for every load, so nothing is stale.
+        using var scope = ScopedServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var today = DateTime.Today;
+        var built = await DaySystem.BuildAsync(db, today, DateTime.Now);
+        var mits = await db.PlanItems.AsNoTracking().Where(p => p.Date == today && p.IsMit).OrderBy(p => p.Id).ToListAsync();
+        mustDo = mits.Select(m => new Must(m.Title, m.IsDone || built.Blocks.Any(b => b.State == BlockState.Done
+            && ((b.Kind == "Plan" && b.Id == m.Id) || (b.Kind == m.SourceKind && b.Id == m.SourceId))))).ToList();
+        streak = await DaySystem.StreakAsync(db, today);
+        userName = await UserProfile.GetNameAsync(db);
+        day = built;
+    }
+
+    private Task Start(SystemBlock block) => Act(sp => SystemActions.StartNowAsync(sp, DateTime.Today, block), null);
+    private Task Done(SystemBlock block) => Act(sp => SystemActions.DoneAsync(sp, DateTime.Today, block), "Done: " + block.Title);
+    private Task Extend(SystemBlock block) => Act(sp =>
+    {
+        // After the time is over, the 15 minutes count from now.
+        int late = Math.Max(0, (int)DateTime.Now.TimeOfDay.TotalMinutes - block.End);
+        return DaySystem.ExtendAsync(sp.GetRequiredService<AppDbContext>(), DateTime.Today, block, late + 15);
+    }, "15 minutes added");
+
+    private Task Snooze(SystemBlock block) => Act(async sp =>
+    {
+        var at = await DaySystem.SnoozeAsync(sp.GetRequiredService<AppDbContext>(), DateTime.Today, block, DateTime.Now);
+        Ui.Toast(at == null ? "No snoozes left" : "Snoozed until " + TimeText.Of(at.Value));
+    }, null);
+
+    private async Task Act(Func<IServiceProvider, Task> action, string? message)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            using var scope = ScopedServices.CreateScope();
+            await action(scope.ServiceProvider);
+            if (message != null) Ui.Toast(message);
+            Ui.NotifyDataChanged();
+        }
+        finally { busy = false; }
+    }
+
+    private static string Count(int seconds)
+    {
+        var t = TimeSpan.FromSeconds(Math.Abs(seconds));
+        string text = t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+        return seconds < 0 ? "+" + text : text;
+    }
+
+    private static string Color(string area) => SystemColors.Of(area);
+
+    private void OnDataChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { Ui.DataChanged -= OnDataChanged; ticker?.Dispose(); }
+        base.Dispose(disposing);
+    }
+}

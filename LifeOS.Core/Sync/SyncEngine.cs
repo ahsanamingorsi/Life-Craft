@@ -253,7 +253,11 @@ namespace LifeOS.MVC.Sync
                             var target = SyncCatalog.TypeForKind(kind);
                             var refGuid = r["_ref"]?.GetValue<string>();
                             if (target != null && refGuid != null && MapOf(target).TryGetValue(Guid.Parse(refGuid), out var rid)) values[poly.IdProp] = rid;
-                            else { values[poly.IdProp] = null; values[poly.KindProp] = "Free"; }
+                            else
+                            {
+                                values[poly.IdProp] = null;
+                                if (!SyncCatalog.IsRowless(kind)) values[poly.KindProp] = "Free";
+                            }
                         }
 
                         bySync.TryGetValue(guid, out var match);

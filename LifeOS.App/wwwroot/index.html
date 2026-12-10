@@ -6,21 +6,21 @@
     <title>Life Craft</title>
     <base href="/" />
     <script>
-        // Theme: the user's choice, otherwise the same as the device (and it follows when the device changes).
+        // Theme: the user's choice, otherwise dark. "system" follows the device (also when the device changes).
         (function () {
             var root = document.documentElement;
             var device = window.matchMedia("(prefers-color-scheme: light)");
-            function saved() { try { var v = localStorage.getItem("lifeos-theme"); return v === "light" || v === "dark" ? v : null; } catch (e) { return null; } }
-            function apply() { root.dataset.theme = saved() || (device.matches ? "light" : "dark"); }
+            function saved() { try { var v = localStorage.getItem("lifeos-theme"); return v === "light" || v === "system" ? v : "dark"; } catch (e) { return "dark"; } }
+            function apply() { var v = saved(); root.dataset.theme = v === "system" ? (device.matches ? "light" : "dark") : v; }
             apply();
             try { root.dataset.effects = localStorage.getItem("lifeos-effects") === "reduced" ? "reduced" : "full"; } catch (e) { }
             device.addEventListener("change", apply);
             window.lifeosTheme = {
                 get: function () { return root.dataset.theme; },
-                mode: function () { return saved() || "system"; },
+                mode: function () { return saved(); },
                 // "light", "dark" or "system"
                 set: function (mode) {
-                    try { if (mode === "system") localStorage.removeItem("lifeos-theme"); else localStorage.setItem("lifeos-theme", mode); } catch (e) { }
+                    try { localStorage.setItem("lifeos-theme", mode); } catch (e) { }
                     if (mode === "system") apply(); else root.dataset.theme = mode;
                 }
             };
@@ -109,6 +109,7 @@
     <link rel="stylesheet" href="css/glass.css" />
     <link rel="stylesheet" href="css/v3.css" />
     <link rel="stylesheet" href="css/native.css" />
+    <link rel="stylesheet" href="css/system.css" />
     <link rel="stylesheet" href="LifeCraft.styles.css" />
     <link rel="icon" href="data:,">
     <style>

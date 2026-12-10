@@ -1,0 +1,50 @@
+@* Skipping a block always needs a written reason. *@
+@using LifeOS.MVC.Data
+@using LifeOS.MVC.Services
+@inject IServiceScopeFactory Scopes
+@inject LifeOS.App.Services.AppUi Ui
+
+<GlassModal Open="@(Block != null)" Title="Why are you skipping?" Subtitle="@Block?.Title" Size="sm" OnClose="Close">
+    <ChildContent>
+        <label class="lo-visually-hidden" for="skipReason">Reason for skipping</label>
+        <textarea id="skipReason" class="lo-input sy-reason" maxlength="500" placeholder="Write the real reason" @bind="reason" @bind:event="oninput"></textarea>
+        <p class="sy-muted">At least @DaySystem.MinReasonLength letters. It is saved with this day.</p>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="lo-btn" @onclick="Close">Go back, I will do it</button>
+        <button type="button" class="lo-btn lo-btn-primary" disabled="@(busy || reason.Trim().Length < DaySystem.MinReasonLength)" @onclick="Skip">Skip it</button>
+    </Footer>
+</GlassModal>
+
+@code {
+    /// <summary>The block being skipped; null = the dialog is closed.</summary>
+    [Parameter] public SystemBlock? Block { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string reason = "";
+    private bool busy;
+
+    private async Task Close()
+    {
+        reason = "";
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task Skip()
+    {
+        if (Block == null || busy) return;
+        busy = true;
+        try
+        {
+            using var scope = Scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            if (await DaySystem.SkipAsync(db, DateTime.Today, Block, reason))
+            {
+                Ui.Toast("Skipped. Saved with your reason.");
+                Ui.NotifyDataChanged();
+                await Close();
+            }
+        }
+        finally { busy = false; }
+    }
+}
